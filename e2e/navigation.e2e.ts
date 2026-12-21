@@ -216,7 +216,7 @@ test('calculator navigation preserves drafts only when the linked formula stays 
 	await expect(page.locator('.result-formula')).toHaveAttribute('aria-label', 'Formula H2O');
 });
 
-test('direct index documents resolve the right page and query without hydration errors', async ({
+test('direct index documents resolve the right page and query without startup errors', async ({
 	page
 }) => {
 	const errors: string[] = [];

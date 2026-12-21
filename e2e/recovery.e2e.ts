@@ -36,7 +36,7 @@ test('an explicit default-view fallback is usable even while application modules
 	await expect(page.getByRole('heading', { name: 'Ionization energy', exact: true })).toBeVisible();
 });
 
-test('stalled startup has a bounded wait and late hydration can still recover', async ({
+test('stalled startup has a bounded wait and late initialization can still recover', async ({
 	page
 }) => {
 	await page.clock.install();

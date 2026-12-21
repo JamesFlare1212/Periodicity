@@ -2,16 +2,8 @@ import { classes } from '#lib/components/shared/classes.js';
 import { categoryColors } from '#lib/data/metadata.js';
 import type { MolarMassResult } from '#lib/chemistry/formula.js';
 
-export default function CompositionTable({
-	result,
-	massFormat,
-	countFormat
-}: {
-	result: MolarMassResult;
-	massFormat: Intl.NumberFormat;
-	countFormat: Intl.NumberFormat;
-}) {
-	const atomicMassFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 5 });
+import { massFormat, countFormat, atomicMassFormat } from './presentation.js';
+export default function CompositionTable({ result }: { result: MolarMassResult }) {
 	const row =
 		'max-md:grid max-md:grid-cols-2 max-md:gap-x-5 max-md:gap-y-4 max-md:p-5 md:*:px-4 md:*:py-5.5 xl:*:px-6';
 	const valueCell =
@@ -23,7 +15,10 @@ export default function CompositionTable({
 				<h2 className="text-xl font-semibold tracking-[-0.03em]" id="composition-heading">
 					Elemental composition
 				</h2>
-				<p className="min-h-[1.6em] text-sm leading-[1.6] wrap-anywhere text-muted max-md:mt-2">
+				<p
+					data-composition-name=""
+					className="min-h-[1.6em] text-sm leading-[1.6] wrap-anywhere text-muted max-md:mt-2"
+				>
 					Composition of {result.formula}
 				</p>
 			</div>
@@ -63,12 +58,15 @@ export default function CompositionTable({
 											className="group/element flex w-fit items-center gap-3.5 rounded-sm"
 											href={`/element/${entry.element.number}/`}
 										>
-											<span className="flex size-12.5 shrink-0 items-center justify-center rounded-lg border border-[color-mix(in_srgb,var(--element-color)_30%,var(--color-border))] bg-(--element-bg) font-display text-2xl font-medium text-(--element-color)">
+											<span
+												data-symbol=""
+												className="flex size-12.5 shrink-0 items-center justify-center rounded-lg border border-[color-mix(in_srgb,var(--element-color)_30%,var(--color-border))] bg-(--element-bg) font-display text-2xl font-medium text-(--element-color)"
+											>
 												{entry.element.symbol}
 											</span>
 											<span className="text-[15px] leading-normal group-hover/element:underline group-hover/element:underline-offset-4">
-												{entry.element.name}{' '}
-												<span className="block text-xs text-muted">
+												<span data-name="">{entry.element.name}</span>{' '}
+												<span data-number="" className="block text-xs text-muted">
 													Atomic number {entry.element.number}
 												</span>
 											</span>
@@ -85,7 +83,7 @@ export default function CompositionTable({
 									</td>
 									<td className={classes(valueCell, 'md:w-[23%]')} data-label="Mass percentage">
 										<div className="mb-2">
-											{entry.percentage.toFixed(2)}
+											<span data-percentage="">{entry.percentage.toFixed(2)}</span>
 											<span className="ml-0.5 text-muted">%</span>
 										</div>
 										<div
@@ -94,6 +92,7 @@ export default function CompositionTable({
 										>
 											<span
 												className="block h-full w-(--share) rounded-[inherit] bg-(--element-color)"
+												data-share=""
 												style={{ '--share': `${entry.percentage}%` }}
 											/>
 										</div>

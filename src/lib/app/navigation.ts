@@ -1,15 +1,8 @@
-import { createContext } from 'react';
 import { matchPage } from './paths.js';
-import { loadPage, type Page } from './routes.js';
 import { invalidatePendingViewLinks, canApplyViewLink } from './view-link.js';
 
 type Position = { left: number; top: number };
-type Show = (page: Page, onReady: () => void) => void;
-
-export const Navigation = createContext({
-	navigate: (path: string) => location.assign(path),
-	replaceView: async (url: URL) => location.replace(url)
-});
+type Prepare = (url: URL, signal: AbortSignal) => Promise<() => void>;
 
 function destination(target: EventTarget | null) {
 	const link = target instanceof Element ? target.closest('a[href]') : null;
@@ -38,8 +31,8 @@ function announcePage() {
 		announcement.textContent = document.title;
 }
 
-export function startNavigation(show: Show) {
-	let sequence = 0;
+export function startNavigation(prepare: Prepare) {
+	let pending: AbortController | undefined;
 	let entry: number = history.state?.entry ?? 0;
 	let current = new URL(location.href);
 	const positions = new Map<number, Position>();
@@ -54,7 +47,9 @@ export function startNavigation(show: Show) {
 	}
 
 	async function visit(url: URL, back = false) {
-		const request = ++sequence;
+		pending?.abort();
+		pending = new AbortController();
+		const { signal } = pending;
 		invalidatePendingViewLinks();
 		const anchor =
 			current.pathname === url.pathname &&
@@ -62,8 +57,8 @@ export function startNavigation(show: Show) {
 			(url.hash || (back && current.hash));
 		positions.set(entry, { top: scrollY, left: scrollX });
 		try {
-			const page = anchor ? null : await loadPage(url);
-			if (request !== sequence) return;
+			const page = anchor ? null : await prepare(url, signal);
+			if (signal.aborted) return;
 			if (back) entry = history.state?.entry ?? 0;
 			else if (url.href !== location.href) {
 				history.pushState({ entry: entry + 1 }, '', url);
@@ -73,16 +68,16 @@ export function startNavigation(show: Show) {
 			invalidatePendingViewLinks();
 			const position = back ? positions.get(entry) : undefined;
 			const restore = () => {
-				if (request !== sequence) return;
+				if (signal.aborted) return;
 				if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
 				if (position) scrollTo(position);
 				else if (!scrollToHash(url)) scrollTo(0, 0);
 				if (page) announcePage();
 			};
-			if (page) show(page, restore);
-			else restore();
+			page?.();
+			restore();
 		} catch {
-			if (request === sequence) location.assign(url);
+			if (!signal.aborted) location.assign(url);
 		}
 	}
 
@@ -102,11 +97,5 @@ export function startNavigation(show: Show) {
 		void visit(url);
 	});
 	window.addEventListener('popstate', () => void visit(new URL(location.href), true));
-	const preload = (event: Event) => {
-		const url = destination(event.target);
-		if (url && url.pathname !== current.pathname) void loadPage(url).catch(() => undefined);
-	};
-	document.addEventListener('mouseover', preload);
-	document.addEventListener('focusin', preload);
 	return { navigate: (path: string) => void visit(new URL(path, location.href)), replaceView };
 }

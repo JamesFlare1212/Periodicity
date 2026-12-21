@@ -1,15 +1,7 @@
-import { useState, useLayoutEffect, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import Icon, { type IconName } from '#lib/components/shared/Icon.js';
-import { restoreTheme, saveTheme, type Theme } from '#lib/app/theme.js';
 
 export default function Layout({ children, pathname }: { children: ReactNode; pathname: string }) {
-	const [theme, setTheme] = useState<Theme>('dark');
-	useLayoutEffect(() => setTheme(restoreTheme()), []);
-	function toggleTheme() {
-		const next = theme === 'dark' ? 'light' : 'dark';
-		setTheme(next);
-		saveTheme(next);
-	}
 	const navigation: { href: string; label: string; icon: IconName }[] = [
 		{ href: '/', label: 'Explore', icon: 'table' },
 		{ href: '/trends/', label: 'Trends', icon: 'chart' },
@@ -78,10 +70,10 @@ export default function Layout({ children, pathname }: { children: ReactNode; pa
 						<span className="h-[23px] w-px bg-border max-md:hidden" />
 						<button
 							className="theme-toggle icon-button border-0 text-muted"
-							onClick={toggleTheme}
-							aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} appearance`}
+							aria-label="Switch to light appearance"
 						>
-							<Icon name={theme === 'dark' ? 'sun' : 'moon'} size={19} />
+							<Icon name="sun" size={19} className="light:hidden" />
+							<Icon name="moon" size={19} className="hidden light:block" />
 						</button>
 					</div>
 				</div>

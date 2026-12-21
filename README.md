@@ -19,7 +19,7 @@ bun run dev
 
 Open the local URL printed by Vite (normally `http://localhost:5173`).
 
-Run diagnostics, unit tests, data checks, and formatting checks before building. The build prerenders all 122 pages and the 404 page. It verifies titles, descriptions, main headings, and the JavaScript files each page needs.
+Run diagnostics, unit tests, data checks, and formatting checks before building. The build prerenders all 122 pages and the 404 page. It verifies titles, descriptions, main headings, the periodic tables, navigation fragments, and asset links.
 
 ```sh
 bun run check
@@ -146,14 +146,17 @@ Use Tab to enter or leave the element tiles, arrow keys to move within them, and
 
 `bun run build` writes a fully prerendered static site to `build/`. Serve that directory with a static host that supports directory index files. Every element has its own HTML page at `/element/1/` through `/element/118/`, preserving the original numeric routes.
 
+Deploy the entire directory, including `_app/views/`. That directory holds versioned JSON fragments for in-app navigation. Each element needs both `view.json` for the first detail visit and `slots.json` for later visits with the shared template. Enable gzip or Brotli for HTML, JavaScript, CSS, and JSON. Versioned assets can be cached long term. Allow HTML to revalidate so it can find each new release.
+
 The build also emits `404.html`. Configure your host to serve it for unknown paths. Do not deploy the source tree or Vite development server as the production site.
 
 ## Project structure
 
 ```text
 index.html                 HTML shell and startup recovery controls
-src/client.tsx             React startup and hydration
-src/App.tsx                Shared comparison state and page metadata
+src/App.tsx                React page composition for static rendering
+src/client.ts              Browser startup, navigation, and session state
+src/client/                Page controllers, shared DOM updates, and event handlers
 src/Layout.tsx             Theme, page structure, and navigation
 src/pages/                 Explorer, trends, comparison, calculator, element details, and 404
 src/lib/app/               Routing, startup, theme, and URL persistence
@@ -161,24 +164,40 @@ src/lib/chemistry/         Formula parsing, atom selection, and electron configu
 src/lib/components/        Calculator, compare, configuration, table, trends, and shared UI
 src/lib/data/              Typed element lookup, metadata, and number formatting
 src/lib/data/reference/    Original data, normalization, provenance, and license
-src/lib/data/generated/    Committed application and calculator datasets
+src/lib/data/generated/    Full records, mass data, interactive catalog, and previews
 src/styles/                Tailwind entry point and shared theme
-scripts/                   HTML generation, dataset generation, and build checks
+scripts/                   Static rendering, font subsets, Tailwind compaction, and build checks
+scripts/performance/       Chromium benchmarks for up to three production builds
+scripts/verification/      Differential checks, kernel benchmarks, and standalone Lean proofs
 e2e/                       Playwright browser regressions
 docs/                      Developer guide, design notes, prototype, and screenshots
 ```
 
-Bun renders every route to static HTML using React DOM. Each page preloads its own code and shared modules. The browser hydrates the default views and loads other pages on demand. Shared links that request a different view initialize from the URL while the default content stays hidden. Both the bootstrap and the React pages use the same parsers in [view-state.ts](src/lib/app/view-state.ts).
+Bun renders every route to HTML with React DOM at build time. In development Vite renders the same components for each request. In production the browser downloads TypeScript compiled to JavaScript for the current page and its shared dependencies. The controllers attach to the existing markup without shipping the React DOM runtime. Shared links initialize from the URL while the default content stays hidden. Each production page includes only its own startup query logic. The bootstrap and page controllers use the same parsers in [view-state.ts](src/lib/app/view-state.ts).
 
-The [client router](src/lib/app/navigation.ts) handles same-origin navigation, hash links and browser history. React preserves the selected trend when moving between neighboring elements, and keeps comparison selections in memory across page visits. Individual interactions replace the current URL with the complete view state. Each write checks that its source page and request are still current before changing history.
+The [client router](src/lib/app/navigation.ts) handles same-origin navigation, hash links, and browser history. It loads versioned fragments for new routes and reuses the original document URL on return, allowing an HTTP cache hit. A missing fragment falls back to a full navigation. The client keeps the selected trend between neighboring elements and the comparison selection across pages in the same session. Individual interactions replace the current URL with complete view state. Each write checks that its source page and request are still current before changing history.
 
 The explorer and comparison picker share `PeriodicTable.tsx`, `ElementButton.tsx`, layout controls, and keyboard navigation. The explorer mounts one set of 118 tiles and one preview; CSS adapts that same tree for the desktop table, mobile grid, and mobile table. Bun unit tests live beside the modules they protect; browser tests live in `e2e/`.
 
 See the [developer state and regression guide](docs/development-state-machines.md) for transition invariants, reproduced failure sequences, test coverage, and remaining risks. Keep it in sync when changing URL persistence, input priority, modal focus, or async feedback.
 
+### Measuring performance
+
+Run the [production benchmark](docs/performance.md) with Chromium installed. Pass an older build directory first to compare versions. The summary goes to stderr and the JSON samples go to stdout.
+
+```sh
+bun run build
+bun run perf build > /tmp/periodicity-current.json
+ROUNDS=7 bun run perf /path/to/previous/build build > /tmp/periodicity-comparison.json
+DETAIL_TOUR=1 bun run perf build > /tmp/periodicity-elements.json
+bun scripts/verification/check.ts
+```
+
+The detail tour visits all 118 elements in order. The [optimization results](docs/optimization-results.md) separate the network impact of that long session from a short visit. The [proofs and assumptions](docs/optimization-proof.md) describe the models behind the algorithms.
+
 ### Styling and design prototype
 
-The Tailwind Vite plugin compiles [the application stylesheet](src/styles/app.css) from the HTML shell, React components, and pages. Put component utilities in the templates and keep shared controls in the Tailwind layers. The [tile utilities](src/styles/tiles.css) group the classes repeated on all 118 buttons to keep the prerendered pages small. The [theme](src/styles/theme.css) defines typography, breakpoints, and paired light and dark colors. Use complete utility names with CSS variables for data-dependent values such as tile coordinates and heatmap colors.
+The Tailwind Vite plugin compiles [the application stylesheet](src/styles/app.css) from the HTML shell, React components, pages, and TypeScript controllers. The production build shortens static utility names in the stylesheet and both HTML outputs. It also renames private Tailwind variables consistently across declarations, references and registrations. Classes referenced by JavaScript and named component styles stay readable. It also makes local WOFF2 subsets for common characters and keeps the source fonts available for the remaining Unicode ranges. Put component utilities in the templates and keep shared controls in the Tailwind layers. The [tile utilities](src/styles/tiles.css) group the classes repeated on all 118 buttons to keep the prerendered pages small. The [theme](src/styles/theme.css) defines typography, breakpoints, and paired light and dark colors. Use complete utility names with CSS variables for data-dependent values such as tile coordinates and heatmap colors.
 
 The [design guide](docs/design/README.md) describes table layouts and interactions. To try the [electron configuration prototype](docs/design/electron-configuration.md), run `bun run prototype:build` and open `docs/design/prototype/dist/index.html`. The prototype shares the app’s local fonts, theme, element records, and electron configuration logic. Keep its generated assets together when copying it. The main site build excludes the prototype.
 
@@ -186,7 +205,7 @@ The [design guide](docs/design/README.md) describes table layouts and interactio
 
 This rewrite preserves the original project's 118-element dataset and its curated property corrections. The original general records came from [Periodic-Table-JSON](https://github.com/Bowserinator/Periodic-Table-JSON); numeric properties came from `periodic-table@0.0.8`. Both are vendored as reference data. See [provenance and units](src/lib/data/reference/PROVENANCE.md) and the [upstream data license](src/lib/data/reference/periodic-table-LICENSE.txt).
 
-`scripts/generate-elements.ts` normalizes those records into the committed `elements.generated.json`, containing the properties used by the application. The calculator loads only the five fields in `masses.generated.json`. Both datasets are generated from the same records. Development and production builds check both files for freshness. After changing reference records or normalization, regenerate and commit both files.
+`scripts/generate-elements.ts` normalizes the reference records into four committed files. The prerenderer and prototype use `elements.generated.json`. The calculator only needs the five fields in `masses.generated.json`. Other interactive pages combine those fields with `catalog.generated.json`, which stores numeric and categorical properties by column. The explorer loads `previews.generated.json` when descriptions are visible on wide screens. Development and production builds verify all four files. Regenerate and commit them after changing records or normalization.
 
 ```sh
 bun run data:generate

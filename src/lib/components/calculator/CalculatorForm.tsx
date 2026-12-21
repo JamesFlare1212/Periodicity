@@ -1,19 +1,5 @@
 import Icon from '#lib/components/shared/Icon.js';
-import type { Ref } from 'react';
-
-export default function CalculatorForm({
-	ref,
-	formula,
-	error,
-	onSubmit,
-	onEdit
-}: {
-	ref: Ref<HTMLInputElement>;
-	formula: string;
-	error: string;
-	onSubmit: () => void;
-	onEdit: (value: string) => void;
-}) {
+export default function CalculatorForm({ formula }: { formula: string }) {
 	return (
 		<div className="min-w-0 p-8.5 pb-0 max-xl:px-6.5 max-xl:pt-6.5 max-xl:pb-0 max-md:p-4.5">
 			<div className="mb-7.5 flex items-start gap-4 max-md:hidden">
@@ -29,13 +15,7 @@ export default function CalculatorForm({
 					</p>
 				</div>
 			</div>
-			<form
-				className="formula-form"
-				onSubmit={(event) => {
-					event.preventDefault();
-					onSubmit();
-				}}
-			>
+			<form className="formula-form">
 				<label className="mb-2.5 block text-sm font-medium" htmlFor="chemical-formula">
 					Chemical formula
 				</label>
@@ -45,11 +25,8 @@ export default function CalculatorForm({
 						id="chemical-formula"
 						name="formula"
 						type="text"
-						ref={ref}
-						value={formula}
-						onInput={(event) => onEdit(event.currentTarget.value)}
-						aria-invalid={error ? 'true' : undefined}
-						aria-describedby={error ? 'formula-help formula-error' : 'formula-help'}
+						defaultValue={formula}
+						aria-describedby="formula-help"
 						placeholder="e.g. Ca(OH)2"
 						spellCheck="false"
 						autoCapitalize="off"
@@ -68,15 +45,13 @@ export default function CalculatorForm({
 				>
 					Use Ca(OH)2 for groups or CuSO4·5H2O for hydrates. Counts must be positive whole numbers.
 				</p>
-				{error && (
+				<template id="formula-error-template">
 					<p
 						id="formula-error"
 						className="mt-3 text-sm leading-[1.6] wrap-anywhere text-danger"
 						role="alert"
-					>
-						{error}
-					</p>
-				)}
+					></p>
+				</template>
 			</form>
 		</div>
 	);

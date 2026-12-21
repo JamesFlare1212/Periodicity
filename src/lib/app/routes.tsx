@@ -19,7 +19,7 @@ export async function loadPage(url: URL): Promise<Page> {
 				title: 'Periodicity — An atlas of the elements',
 				description:
 					'Explore all 118 chemical elements. Discover periodic trends, compare properties, and calculate molecular mass with Periodicity.',
-				content: <Explore url={url} />
+				content: <Explore />
 			};
 		}
 		case 'Trends': {
@@ -29,7 +29,7 @@ export async function loadPage(url: URL): Promise<Page> {
 				title: 'Periodic trends · Periodicity',
 				description:
 					'Explore six periodic trends across all 118 elements. Compare ionization energy, electronegativity, atomic radius, electron affinity, density, and melting point with interactive charts and exact data.',
-				content: <Trends url={url} />
+				content: <Trends />
 			};
 		}
 		case 'Compare': {
@@ -39,7 +39,7 @@ export async function loadPage(url: URL): Promise<Page> {
 				title: 'Compare elements | Periodicity',
 				description:
 					'Compare up to four chemical elements side by side, from atomic structure to melting points and density.',
-				content: <Compare url={url} />
+				content: <Compare />
 			};
 		}
 		case 'Calculator': {
@@ -49,7 +49,7 @@ export async function loadPage(url: URL): Promise<Page> {
 				title: 'Molar mass calculator | Periodicity',
 				description:
 					'Calculate the molar mass and elemental composition of a chemical formula. Supports nested parentheses, brackets, and hydrates.',
-				content: <Calculator url={url} />
+				content: <Calculator />
 			};
 		}
 		case 'ElementDetails': {
@@ -63,7 +63,7 @@ export async function loadPage(url: URL): Promise<Page> {
 				url,
 				title: `${element.name} (${element.symbol}) · Periodicity`,
 				description: `Explore ${element.name}: atomic number ${number}, electron configuration, physical properties, and periodic trends.`,
-				content: <ElementDetails url={url} element={element} />
+				content: <ElementDetails element={element} />
 			};
 		}
 	}

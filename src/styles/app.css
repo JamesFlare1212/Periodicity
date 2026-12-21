@@ -5,10 +5,13 @@
 @import './tiles.css';
 
 @source '../../index.html';
-@source '../lib/components/**/*.tsx';
+@source '../lib/components/**/*.{ts,tsx}';
 @source '../pages/*.tsx';
 @source '../Layout.tsx';
 
+@source '../client/**/*.ts';
+
+@custom-variant light (:where(html[data-theme='light']) &);
 @custom-variant hover (&:hover);
 @custom-variant short-screen (@media (max-height: 600px));
 @custom-variant initializing (:where(html[data-initial-view]) &);

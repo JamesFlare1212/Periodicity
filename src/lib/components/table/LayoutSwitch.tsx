@@ -1,12 +1,6 @@
 import Icon from '#lib/components/shared/Icon.js';
 
-export default function LayoutSwitch({
-	value,
-	onChange
-}: {
-	value: 'grid' | 'table';
-	onChange: (value: 'grid' | 'table') => void;
-}) {
+export default function LayoutSwitch() {
 	const layouts = [
 		{ id: 'grid', label: 'Grid view' },
 		{ id: 'table', label: 'Periodic table view' }
@@ -24,8 +18,8 @@ export default function LayoutSwitch({
 					className="grid size-11 place-items-center rounded-sm text-muted aria-pressed:bg-accent-soft aria-pressed:text-accent"
 					type="button"
 					aria-label={layout.label}
-					aria-pressed={value === layout.id}
-					onClick={() => onChange(layout.id)}
+					aria-pressed={layout.id === 'grid'}
+					data-layout={layout.id}
 				>
 					<Icon name={layout.id} size={17} />
 				</button>

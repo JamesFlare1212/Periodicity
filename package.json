@@ -22,6 +22,7 @@
 		"format:check": "bun fmt --check .",
 		"data:generate": "bun scripts/generate-elements.ts",
 		"data:check": "bun scripts/generate-elements.ts --check",
+		"perf": "bun scripts/performance/measure.ts",
 		"test:e2e": "bun --bun playwright test"
 	},
 	"devDependencies": {
@@ -30,7 +31,10 @@
 		"@types/bun": "^1.5.0",
 		"@types/react": "^19.3.4",
 		"@types/react-dom": "^19.3.0",
+		"@types/subset-font": "^2.3.0",
 		"@vitejs/plugin-react": "^6.3.1",
+		"lightningcss": "^1.33.0",
+		"subset-font": "^2.10.0",
 		"tailwindcss": "^4.3.5",
 		"vite": "^8.4.5"
 	},

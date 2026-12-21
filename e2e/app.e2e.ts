@@ -323,7 +323,7 @@ for (const [alias, name] of [
 	});
 }
 
-test('saved light appearance synchronizes browser color before hydration and after toggling', async ({
+test('saved light appearance synchronizes browser color before initialization and after toggling', async ({
 	page
 }) => {
 	await page.addInitScript(() => localStorage.setItem('periodicity-theme', 'light'));

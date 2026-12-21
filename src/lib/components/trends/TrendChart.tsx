@@ -1,13 +1,6 @@
-import {
-	Fragment,
-	useLayoutEffect,
-	useState,
-	useRef,
-	useMemo,
-	type KeyboardEvent,
-	type MouseEvent,
-	type PointerEvent
-} from 'react';
+import { NavigationFragment } from '#lib/app/fragment.js';
+import { Fragment, useContext } from 'react';
+import { chartLayout } from './chart-layout.js';
 import { classes } from '#lib/components/shared/classes.js';
 import {
 	elements,
@@ -23,154 +16,38 @@ interface Props {
 	active?: number | null;
 	items?: Element[];
 	compact?: boolean;
-	onSelect?: (number: number) => void;
 }
 export default function TrendChart({
 	trend = 'ionizationEnergy',
 	active = null,
 	items = elements,
-	onSelect,
 	compact = false
 }: Props) {
-	const chartRef = useRef<HTMLDivElement>(null);
-	const [clientWidth, setClientWidth] = useState(0);
-	const [hoveredNumber, setHoveredNumber] = useState<number | null>(null);
-	const [selectedNumber, setSelectedNumber] = useState<number | null>(null);
-	const chartItems = useMemo(() => [...items].sort((a, b) => a.number - b.number), [items]);
-	useLayoutEffect(() => {
-		const node = chartRef.current!;
-		const measure = () => setClientWidth(node.clientWidth);
-		measure();
-		const observer = new ResizeObserver(measure);
-		observer.observe(node);
-		return () => observer.disconnect();
-	}, []);
+	const fragment = useContext(NavigationFragment);
+	const chartItems = [...items].sort((a, b) => a.number - b.number);
 	const definition = trendDefinitions.find((item) => item.id === trend)!;
-	const width = Math.max(290, clientWidth || 840);
-	const height = compact ? 248 : 330;
-	const left = width < 450 ? 47 : 60;
-	const right = 15;
-	const top = 18;
-	const bottom = 38;
-	const firstNumber = chartItems[0]?.number ?? 1;
-	const lastNumber = chartItems.at(-1)?.number ?? 118;
-	const selectedElement =
-		chartItems.find((item) => item.number === (hoveredNumber ?? selectedNumber ?? active)) ??
-		chartItems[0] ??
-		null;
+	const {
+		width,
+		height,
+		left,
+		right,
+		top,
+		bottom,
+		firstNumber,
+		lastNumber,
+		x,
+		y,
+		ticks,
+		xTicks,
+		tickLabel,
+		path
+	} = chartLayout(chartItems, trend, compact);
+	const selectedElement = chartItems.find((item) => item.number === active) ?? chartItems[0];
 	const selectedValue = selectedElement ? getTrendValue(selectedElement, trend) : null;
-	const values = chartItems
-		.map((element) => getTrendValue(element, trend))
-		.filter((value): value is number => value !== null);
-	const minimum = Math.min(0, ...values);
-	const maximum = Math.max(0, ...values) > minimum ? Math.max(0, ...values) : minimum + 1;
-	const range = maximum - minimum;
-	const ticks = Array.from({ length: 5 }, (_, index) => minimum + (range * index) / 4);
-
-	const count = width < 500 ? 4 : 6;
-	const xTicks = [
-		...new Set(
-			Array.from({ length: count }, (_, index) =>
-				Math.round(firstNumber + ((lastNumber - firstNumber) * index) / (count - 1))
-			)
-		)
-	];
-	function chartPath() {
-		let result = '';
-		let previousNumber: number | null = null;
-		for (const element of chartItems) {
-			const value = getTrendValue(element, trend);
-			if (value === null) {
-				previousNumber = null;
-				continue;
-			}
-			result += `${previousNumber === element.number - 1 ? 'L' : 'M'}${x(element.number).toFixed(2)},${y(value).toFixed(2)} `;
-			previousNumber = element.number;
-		}
-		return result;
-	}
-	const path = chartPath();
-	useLayoutEffect(() => {
-		setHoveredNumber(null);
-		setSelectedNumber(null);
-	}, [active, trend]);
-	useLayoutEffect(() => {
-		if (hoveredNumber !== null && !chartItems.some((item) => item.number === hoveredNumber))
-			setHoveredNumber(null);
-		if (selectedNumber !== null && !chartItems.some((item) => item.number === selectedNumber))
-			setSelectedNumber(null);
-	}, [chartItems, hoveredNumber, selectedNumber]);
-	function x(number: number) {
-		return (
-			left +
-			((number - firstNumber) / Math.max(1, lastNumber - firstNumber)) * (width - left - right)
-		);
-	}
-	function y(value: number) {
-		return top + (1 - (value - minimum) / range) * (height - top - bottom);
-	}
-	const magnitude = Math.max(Math.abs(minimum), Math.abs(maximum));
-	const tickFormatter = useMemo(
-		() =>
-			new Intl.NumberFormat('en', {
-				maximumFractionDigits: magnitude < 0.01 ? 1 : magnitude < 10 ? 2 : 0,
-				notation:
-					magnitude > 0 && magnitude < 0.01
-						? 'scientific'
-						: magnitude >= 10000
-							? 'compact'
-							: 'standard'
-			}),
-		[magnitude]
-	);
-	function tickLabel(value: number) {
-		return value === 0 ? '0' : tickFormatter.format(value);
-	}
-	function select(number: number) {
-		setHoveredNumber(null);
-		if (onSelect) onSelect(number);
-		else setSelectedNumber(number);
-	}
-	function selectFromPointer(event: MouseEvent<SVGRectElement>) {
-		const target = event.currentTarget;
-		const svg = target.ownerSVGElement;
-		if (!svg) return;
-		const bounds = svg.getBoundingClientRect();
-		const pointerX = ((event.clientX - bounds.left) / bounds.width) * width;
-		const atomicNumber =
-			firstNumber + ((pointerX - left) / (width - left - right)) * (lastNumber - firstNumber);
-		const nearest = chartItems.reduce(
-			(best, element) =>
-				Math.abs(element.number - atomicNumber) < Math.abs(best.number - atomicNumber)
-					? element
-					: best,
-			chartItems[0]
-		);
-		if (!nearest) return;
-		if (event.type === 'click') select(nearest.number);
-		else setHoveredNumber(nearest.number);
-	}
-	function handlePointer(event: PointerEvent<SVGRectElement>) {
-		if (event.pointerType === 'mouse' || event.buttons === 1) selectFromPointer(event);
-	}
-	function handleKey(event: KeyboardEvent) {
-		if (!selectedElement) return;
-		const index = chartItems.findIndex((element) => element.number === selectedElement.number);
-		let next: number;
-		if (event.key === 'ArrowRight' || event.key === 'ArrowUp')
-			next = Math.min(chartItems.length - 1, index + 1);
-		else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') next = Math.max(0, index - 1);
-		else if (event.key === 'Home') next = 0;
-		else if (event.key === 'End') next = chartItems.length - 1;
-		else return;
-		event.preventDefault();
-		if (chartItems[next]) select(chartItems[next].number);
-	}
-
 	return (
 		<div
 			className="trend-chart w-full min-w-0"
-			ref={chartRef}
+			data-property={trend}
 			style={{ '--trend-color': definition.color }}
 		>
 			{selectedElement ? (
@@ -203,6 +80,7 @@ export default function TrendChart({
 						</a>
 						<div className="shrink-0 text-right">
 							<strong
+								data-reading=""
 								className={classes(
 									'font-display font-medium text-(--trend-color) tabular-nums',
 									compact ? 'text-[21px]' : 'text-2xl max-[481px]:text-[21px]'
@@ -228,6 +106,7 @@ export default function TrendChart({
 							{ticks.map((tick) => (
 								<Fragment key={tick}>
 									<line
+										data-grid-line=""
 										className="stroke-border stroke-1 [stroke-dasharray:3_5]"
 										x1={left}
 										x2={width - right}
@@ -236,6 +115,7 @@ export default function TrendChart({
 									/>
 									<text
 										className="fill-muted font-sans text-2xs tabular-nums"
+										data-tick-y=""
 										x={left - 10}
 										y={y(tick) + 4}
 										textAnchor="end"
@@ -248,6 +128,7 @@ export default function TrendChart({
 								<text
 									key={tick}
 									className="fill-muted font-sans text-2xs tabular-nums"
+									data-tick-x=""
 									x={x(tick)}
 									y={height - 16}
 									textAnchor={
@@ -259,22 +140,24 @@ export default function TrendChart({
 							))}
 							<path
 								className="trend-path fill-none stroke-(--trend-color) stroke-[1.8] [stroke-linejoin:round]"
-								d={path}
+								d={fragment ? undefined : path}
 							/>
-							{chartItems.map((element) => {
-								const value = getTrendValue(element, trend);
-								if (value === null) return null;
-								return (
-									<circle
-										key={element.number}
-										className="data-point fill-(--trend-color)"
-										cx={x(element.number)}
-										cy={y(value)}
-										r={compact ? 2 : 2.6}
-									/>
-								);
-							})}
+							{!fragment &&
+								chartItems.map((element) => {
+									const value = getTrendValue(element, trend);
+									if (value === null) return null;
+									return (
+										<circle
+											key={element.number}
+											className="data-point fill-(--trend-color)"
+											cx={x(element.number)}
+											cy={y(value)}
+											r={compact ? 2 : 2.6}
+										/>
+									);
+								})}
 							<line
+								data-guide=""
 								className="stroke-muted stroke-1 [stroke-dasharray:4_4]"
 								x1={x(selectedElement.number)}
 								x2={x(selectedElement.number)}
@@ -284,12 +167,14 @@ export default function TrendChart({
 							{selectedValue !== null && (
 								<>
 									<circle
+										data-ring=""
 										className="fill-surface stroke-(--trend-color) stroke-[1.4]"
 										cx={x(selectedElement.number)}
 										cy={y(selectedValue)}
 										r="8"
 									/>
 									<circle
+										data-dot=""
 										className="selected-point fill-(--trend-color)"
 										cx={x(selectedElement.number)}
 										cy={y(selectedValue)}
@@ -312,11 +197,6 @@ export default function TrendChart({
 							aria-valuemax={lastNumber}
 							aria-valuenow={selectedElement.number}
 							aria-valuetext={`${selectedElement.name}, atomic number ${selectedElement.number}: ${formatTrendValue(selectedElement, trend)} ${selectedValue === null ? '' : definition.unit}`}
-							onPointerMove={handlePointer}
-							onPointerLeave={() => setHoveredNumber(null)}
-							onPointerCancel={() => setHoveredNumber(null)}
-							onClick={selectFromPointer}
-							onKeyDown={handleKey}
 						/>
 					</svg>
 					<div className="flex justify-between gap-3 text-xs text-muted max-[481px]:text-2xs">
@@ -331,14 +211,14 @@ export default function TrendChart({
 							<select
 								className="w-full rounded-[7px] bg-raised px-3 py-2 text-sm"
 								id={`chart-element-${trend}`}
-								value={selectedElement.number}
-								onChange={(event) => select(Number(event.currentTarget.value))}
+								defaultValue={selectedElement.number}
 							>
-								{chartItems.map((element) => (
-									<option key={element.number} value={element.number}>
-										{element.number}. {element.name} ({element.symbol})
-									</option>
-								))}
+								{!fragment &&
+									chartItems.map((element) => (
+										<option key={element.number} value={element.number}>
+											{element.number}. {element.name} ({element.symbol})
+										</option>
+									))}
 							</select>
 							<p className="col-span-full text-xs leading-[1.6] text-muted">
 								Use the arrow keys on the chart, or choose an element to see its exact value.

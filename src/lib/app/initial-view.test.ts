@@ -6,13 +6,13 @@ import { INITIAL_VIEW_READY_EVENT, INITIAL_VIEW_TIMEOUT_MS } from './initial-vie
 
 const bootstrap = await buildBootstrap(process.cwd());
 
-function startup(path: string, getTheme = (): string | null => null) {
+function startup(path: string, getTheme = (): string | null => null, script = bootstrap) {
 	const dataset: Record<string, string> = { theme: 'dark' };
 	let themeColor = THEME_COLORS.dark;
 	const window = new EventTarget();
 	const timeouts = new Map<number, { callback: () => void; delay: number }>();
 	let timerId = 0;
-	runInNewContext(bootstrap, {
+	runInNewContext(script, {
 		location: new URL(path, 'https://periodicity.example'),
 		URL,
 		window,
@@ -135,4 +135,26 @@ describe('prerendered query views', () => {
 		expect(bootstrap).not.toContain('discoveredBy');
 		expect(bootstrap).not.toContain('Oganesson');
 	});
+});
+
+describe('production page startup', () => {
+	test.each([
+		['Explore', '/?element=6&temperature=302.8', '/?element=0&display=invalid'],
+		['Trends', '/trends/?view=table&property=density', '/trends/?view=chart&view=table'],
+		['Compare', '/compare/?elements=8,1,14', '/compare/?elements=06,14,6'],
+		['Calculator', '/calculator/?formula=H2O2', '/calculator/?formula=H2O'],
+		['ElementDetails', '/element/26/?configuration=short', '/element/118/?configuration=full'],
+		['NotFound', '/404.html?formula=H2O2', '/404.html']
+	] as const)(
+		'%s uses the same query semantics as the generic bootstrap',
+		async (page, changed, original) => {
+			const script = await buildBootstrap(process.cwd(), page);
+			for (const path of [changed, original]) {
+				const reference = startup(path);
+				const target = startup(path, undefined, script);
+				expect(target.dataset).toEqual(reference.dataset);
+				expect(target.timeouts.size).toBe(reference.timeouts.size);
+			}
+		}
+	);
 });

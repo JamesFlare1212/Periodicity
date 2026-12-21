@@ -7,9 +7,14 @@
 
 [`normalize-elements.ts`](normalize-elements.ts) applies the former `src/elements.js` measurement corrections and rounds stable atomic weights to three decimal places, as before. Representative isotope mass numbers remain integers. The source’s density values are already in **g/cm³**, including gases; the other dataset uses different units for gases and is deliberately not used for this property. Unknown measurements are `null`, while source and legacy-curated zero electron affinities are preserved.
 
-[`masses.generated.json`](../generated/masses.generated.json) projects number, symbol, name, atomic mass and category from the normalized records. The calculator passes this small dataset to the formula parser. Quick mass uses the selected elements. The generator and freshness check cover both outputs.
+The generator produces four datasets in atomic-number order.
 
-[`elements.generated.json`](../generated/elements.generated.json) is the committed, compact application dataset. [`elements.ts`](../elements.ts) imports it directly, so the browser does not download the complete historical records or run their conversion. It retains all properties consumed by the application; unused source fields, including oxidation states, remain in the reference records. Run `bun scripts/generate-elements.ts` after changing the sources or conversion. `bun scripts/generate-elements.ts --check` and the data tests verify that the generated file is current, including exact serialization and every normalized element value. The generated file must be reviewed and committed with those changes.
+- [Full records](../generated/elements.generated.json) retain the properties used during React prerendering and in the standalone prototype. Unused fields, including oxidation states, remain in the reference records.
+- [Mass data](../generated/masses.generated.json) stores names, symbols, atomic masses, and category indexes in parallel arrays. [The reader](../masses.ts) derives each atomic number from its position and resolves the category against `categoryIds`. The calculator uses these five fields. Quick mass uses the selected elements.
+- [The interactive catalog](../generated/catalog.generated.json) stores the remaining fields needed for tables, charts, phase estimates, and electron configurations. [The catalog reader](../catalog.ts) joins them with the mass data using the same array index.
+- [Desktop previews](../generated/previews.generated.json) contain up to two sentences from each summary. Full summaries remain on the element pages.
+
+Run `bun run data:generate` after changing the records, normalization, or category order. Review and commit all changed outputs together. `bun run data:check` verifies exact serialization, and the data tests compare the browser records and previews against all 118 normalized elements.
 
 Family membership follows the explicit lists in the original UI, including polonium as a metalloid, astatine and tennessine as halogens, and all 15 members of each detached f-block row. These are display conventions, especially for predicted heavy-element families, rather than a claim that every category is universally agreed.
 

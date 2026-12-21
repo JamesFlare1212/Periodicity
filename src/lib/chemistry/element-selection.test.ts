@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { getElement } from '#lib/data/elements.js';
-import { calculateElementSelection } from './element-selection.js';
+import { calculateElementSelection, createMassSelection } from './element-selection.js';
 
 describe('periodic table mass addition', () => {
 	test('reproduces the original Cr2MnFe2 calculation', () => {
@@ -35,4 +35,26 @@ describe('periodic table mass addition', () => {
 		expect(result.formula).toBe('La2Ac');
 		expect(result.totalMass).toBeCloseTo(2 * lanthanum.atomicMass + actinium.atomicMass, 6);
 	});
+});
+
+test('incremental mass matches a fresh calculation after every add and undo', () => {
+	const selection = createMassSelection();
+	const stack = [];
+	const atoms = [1, 8, 1, 8, 14, 6].map((n) => getElement(n)!);
+	for (const action of [...atoms, null, null, null, null, null, null, null, atoms[1], atoms[0]]) {
+		if (action) {
+			stack.push(action);
+			selection.add(action);
+		} else {
+			stack.pop();
+			selection.undo();
+		}
+		const expected = calculateElementSelection(stack);
+		expect(selection.size).toBe(stack.length);
+		expect(selection.summary()).toEqual({
+			totalMass: expected?.totalMass ?? 0,
+			formula: expected?.formula ?? '',
+			totalAtoms: stack.length
+		});
+	}
 });

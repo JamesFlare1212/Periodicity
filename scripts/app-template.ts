@@ -2,11 +2,14 @@ import { matchPage } from '../src/lib/app/paths.js';
 import { join } from 'node:path';
 import type { Plugin } from 'vite';
 
-export async function bootstrap(root: string) {
+export type InitialPage = NonNullable<ReturnType<typeof matchPage>>['name'] | 'NotFound';
+
+export async function bootstrap(root: string, page?: InitialPage) {
 	const result = await Bun.build({
 		entrypoints: [join(root, 'src/lib/app/bootstrap.ts')],
 		target: 'browser',
 		format: 'iife',
+		define: { __INITIAL_PAGE__: JSON.stringify(page) ?? 'undefined' },
 		minify: true
 	});
 	if (!result.success) throw new AggregateError(result.logs, 'Failed to build the startup script');
@@ -14,8 +17,8 @@ export async function bootstrap(root: string) {
 	return script.trim().replaceAll('</script', '<\\/script');
 }
 
-export async function renderAppTemplate(html: string, root = process.cwd()) {
-	const script = await bootstrap(root);
+export async function renderAppTemplate(html: string, root = process.cwd(), page?: InitialPage) {
+	const script = await bootstrap(root, page);
 	let inserted = false;
 	const template = await new HTMLRewriter()
 		.on('meta[name="theme-color"]', {
@@ -33,11 +36,18 @@ export async function renderAppTemplate(html: string, root = process.cwd()) {
 export function appTemplatePlugin(): Plugin {
 	return {
 		name: 'periodicity-app-template',
-		transformIndexHtml(html, context) {
-			return renderAppTemplate(html, context.server?.config.root);
+		async transformIndexHtml(html, context) {
+			if (!context.server) return html;
+			const template = await renderAppTemplate(html, context.server.config.root);
+			const { prerender } = await context.server.ssrLoadModule('/scripts/prerender.tsx');
+			return prerender(
+				template,
+				new URL(context.originalUrl ?? context.path, 'http://localhost').pathname
+			);
 		},
 		handleHotUpdate({ file, server }) {
 			if (
+				file.endsWith('.tsx') ||
 				/\/src\/lib\/(app\/(bootstrap|initial-view|theme|view-state)|data\/metadata)\.ts$/.test(
 					file
 				)

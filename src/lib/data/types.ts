@@ -1,14 +1,26 @@
-export type CategoryId =
-	| 'alkali-metal'
-	| 'alkaline-earth-metal'
-	| 'transition-metal'
-	| 'post-transition-metal'
-	| 'metalloid'
-	| 'nonmetal'
-	| 'halogen'
-	| 'noble-gas'
-	| 'lanthanide'
-	| 'actinide';
+export const categoryIds = [
+	'alkali-metal',
+	'alkaline-earth-metal',
+	'transition-metal',
+	'post-transition-metal',
+	'metalloid',
+	'nonmetal',
+	'halogen',
+	'noble-gas',
+	'lanthanide',
+	'actinide'
+] as const;
+export type CategoryId = (typeof categoryIds)[number];
+export const trendIds = [
+	'electronegativity',
+	'atomicRadius',
+	'ionizationEnergy',
+	'electronAffinity',
+	'density',
+	'meltingPoint',
+	'atomicMass'
+] as const;
+export type TrendId = (typeof trendIds)[number];
 
 export type Phase = 'solid' | 'liquid' | 'gas' | 'unknown';
 

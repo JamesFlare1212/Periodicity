@@ -1,46 +1,22 @@
-import { useState, useContext } from 'react';
 import { classes } from '#lib/components/shared/classes.js';
-import { Comparison } from '#lib/app/comparison.js';
 import Atom from '#lib/components/configuration/Atom.js';
 import ElectronConfigurationViewer from '#lib/components/configuration/ElectronConfigurationViewer.js';
-import { type ConfigurationView } from '#lib/chemistry/electron-configuration.js';
 import Icon from '#lib/components/shared/Icon.js';
 import TrendChart from '#lib/components/trends/TrendChart.js';
-import {
-	categoryById,
-	getElement,
-	availableTrends,
-	type Element,
-	type TrendId
-} from '#lib/data/elements.js';
+import { categoryById, getElement, availableTrends, type Element } from '#lib/data/elements.js';
 import { phaseReading } from '#lib/components/table/element-display.js';
 import { formatNumber } from '#lib/data/format.js';
-import { configurationUrl, VIEW_DEFAULTS, readElementView } from '#lib/app/view-state.js';
-import { usePageState, useViewLink } from '#lib/app/use-view-link.js';
-
-export default function ElementDetails({ url, element }: { url: URL; element: Element }) {
-	const comparison = useContext(Comparison);
+import { VIEW_DEFAULTS } from '#lib/app/view-state.js';
+export default function ElementDetails({ element }: { element: Element }) {
 	const sectionTitle = 'text-[21px] tracking-[-0.5px]';
 	const physicalCell =
 		'min-w-0 border-border max-sm:odd:pr-3.5 max-sm:even:border-l max-sm:even:pl-4 sm:px-5 sm:border-l sm:first:border-l-0 sm:first:pl-0 sm:last:pr-0 sm:max-[1181px]:nth-3:pr-0 sm:max-[1181px]:nth-4:border-l-0 sm:max-[1181px]:nth-4:pl-0';
 	const note = 'mt-1.5 text-sm leading-[1.7] tabular-nums wrap-anywhere';
-	const { write, notice: linkNotice } = useViewLink(url);
 	const estimate = phaseReading(element, VIEW_DEFAULTS.explore.temperature);
-	const alreadySelected = comparison.numbers.includes(element.number);
-	const canAdd = !alreadySelected && comparison.numbers.length < 4;
-	const comparisonIds = canAdd ? [...comparison.numbers, element.number] : comparison.numbers;
 	const category = categoryById[element.category];
 	const previous = getElement(element.number - 1);
 	const next = getElement(element.number + 1);
-	const [selectedTrend, setSelectedTrend] = useState<TrendId>(VIEW_DEFAULTS.trends.property);
-	const [{ configuration: configurationView }, setView] = usePageState(url, readElementView);
-	function changeConfigurationView(view: ConfigurationView) {
-		setView({ configuration: view });
-		void write(configurationUrl(location, view));
-	}
-	function neighborHref(number: number) {
-		return `/element/${number}/${configurationView === 'full' ? '' : `?configuration=${configurationView}`}`;
-	}
+	const selectedTrend = VIEW_DEFAULTS.trends.property;
 	function number(value: number | null | undefined, unit = '') {
 		return formatNumber(value, {
 			locale: 'en',
@@ -79,7 +55,8 @@ export default function ElementDetails({ url, element }: { url: URL; element: El
 		const forward = direction === 'Next';
 		return (
 			<a
-				href={neighborHref(item.number)}
+				data-neighbor={item.number}
+				href={`/element/${item.number}/`}
 				className={classes(
 					'flex min-w-0 items-center gap-[15px] rounded-lg border border-border px-4.5 py-3.5 transition-colors hover:border-muted hover:bg-surface motion-reduce:transition-none max-sm:gap-2 max-sm:p-3',
 					forward && 'flex-row-reverse text-right'
@@ -116,9 +93,7 @@ export default function ElementDetails({ url, element }: { url: URL; element: El
 			className="page-shell"
 			style={{ '--element-color': category.color, '--element-bg': category.background }}
 		>
-			<p className="text-muted" role="status" hidden={!linkNotice}>
-				{linkNotice}
-			</p>
+			<p className="text-muted" role="status" data-link-notice="" hidden></p>
 			<div className="mb-8 flex items-center justify-between gap-5 max-sm:mb-[21px] max-sm:gap-2.5">
 				<a
 					className="inline-flex min-h-11 items-center gap-2 rounded-sm text-sm text-muted hover:text-ink"
@@ -162,6 +137,7 @@ export default function ElementDetails({ url, element }: { url: URL; element: El
 					<h1
 						className="mt-3 mb-4.5 font-display text-[clamp(40px,4.5vw,60px)] leading-[1.13] font-medium tracking-[-2px] wrap-anywhere max-sm:col-start-2 max-sm:row-start-2 max-sm:mt-[9px] max-sm:mb-3.5 max-sm:self-start max-sm:text-[35px] max-sm:tracking-[-1.2px]"
 						id="element-title"
+						data-number={element.number}
 					>
 						{element.name}
 					</h1>
@@ -181,13 +157,13 @@ export default function ElementDetails({ url, element }: { url: URL; element: El
 						{element.discoveredBy && <span>{`(${element.discoveredBy})`}</span>}
 					</div>
 					<div className="compare-action col-span-full mt-4 flex flex-wrap items-center gap-2.5 text-label max-sm:m-0">
-						<a className="button" href={`/compare/?elements=${comparisonIds.join(',')}`}>
+						<a className="button" href={`/compare/?elements=${element.number}`}>
 							<Icon name="compare" size={16} />
-							{canAdd ? `Add ${element.symbol} to comparison` : 'View comparison'}
+							<span>Add {element.symbol} to comparison</span>
 						</a>
-						{!canAdd && !alreadySelected && (
-							<span>All four slots are filled. Remove an element to add {element.symbol}.</span>
-						)}
+						<span data-full="" hidden>
+							All four slots are filled. Remove an element to add {element.symbol}.
+						</span>
 					</div>
 				</div>
 				<div className="atom-preview w-full max-w-80 justify-self-center max-[921px]:col-span-full max-[921px]:-mt-1 max-[921px]:max-w-70 max-sm:mt-0 max-sm:max-w-65">
@@ -231,11 +207,7 @@ export default function ElementDetails({ url, element }: { url: URL; element: El
 					<p className="mt-[9px] mb-6 text-label leading-[1.7] text-muted">
 						Electron arrangement and the energy behind its behavior.
 					</p>
-					<ElectronConfigurationViewer
-						element={element}
-						view={configurationView}
-						onViewChange={changeConfigurationView}
-					/>
+					<ElectronConfigurationViewer element={element} />
 					<dl className="mt-6.5 grid grid-cols-2 gap-x-5 gap-y-6 text-2xl max-sm:gap-x-4 max-sm:gap-y-[23px] max-sm:text-[21px]">
 						<div>
 							{measurement('Electronegativity', element.electronegativity, 'Pauling scale', true)}
@@ -264,8 +236,7 @@ export default function ElementDetails({ url, element }: { url: URL; element: El
 					<select
 						className="mb-3.5 w-full rounded-[7px] bg-raised text-sm"
 						id="detail-trend"
-						value={selectedTrend}
-						onChange={(event) => setSelectedTrend(event.currentTarget.value as TrendId)}
+						defaultValue={selectedTrend}
 					>
 						{availableTrends.map((trend) => (
 							<option key={trend.id} value={trend.id}>

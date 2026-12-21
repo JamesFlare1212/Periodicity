@@ -1,67 +1,55 @@
-import type { ComponentProps } from 'react';
-import { classes } from '#lib/components/shared/classes.js';
-import type { Element } from '#lib/data/elements.js';
+import { tileNameStyle, tileStyle } from './table-style.js';
+import type { Element } from '#lib/data/catalog.js';
+import { getElementDisplay, tileLabel, pickerLabel, pickerTitle } from './element-display.js';
 import Icon from '#lib/components/shared/Icon.js';
+
+export function SelectionMark() {
+	return (
+		<span
+			data-mark=""
+			className="absolute top-[3px] right-[3px] grid size-[15px] place-items-center rounded-full bg-(--tile-color) text-(--tile-bg)"
+		>
+			<Icon name="check" size={12} />
+		</span>
+	);
+}
 
 export default function ElementButton({
 	element,
-	color,
-	background,
-	selected = false,
-	dimmed = false,
-	unknown = false,
-	unavailable = false,
-	value,
-	selectionMark = false,
-	...button
+	selection
 }: {
 	element: Element;
-	color: string;
-	background: string;
-	selected?: boolean;
-	dimmed?: boolean;
-	unknown?: boolean;
-	unavailable?: boolean;
-	value?: string;
-	selectionMark?: boolean;
-} & Omit<ComponentProps<'button'>, 'children' | 'className' | 'style' | 'value'>) {
+	selection?: readonly number[];
+}) {
+	const picker = !!selection;
+	const selected = selection?.includes(element.number) ?? false;
+	const unavailable = picker && selection.length >= 4 && !selected;
 	return (
 		<button
 			type="button"
-			className={classes(
-				'element-tile',
-				value === undefined ? 'pb-1' : 'pb-0.5',
-				unknown &&
-					'border-dashed bg-surface bg-[repeating-linear-gradient(135deg,transparent_0_5px,var(--color-border)_5px_6px)] text-muted',
-				dimmed && !selected && 'tile-dimmed'
-			)}
+			className={tileStyle(element.category, picker)}
 			data-element={element.number}
+			tabIndex={element.number === 1 ? 0 : -1}
 			aria-pressed={selected}
-			aria-disabled={unavailable}
-			{...button}
-			style={{ '--tile-color': color, '--tile-bg': background }}
+			aria-disabled={picker ? unavailable : undefined}
+			aria-label={
+				picker
+					? pickerLabel(element, selected)
+					: tileLabel(element, 'families', getElementDisplay(element, 'families'), false)
+			}
+			aria-describedby={picker ? 'selection-instructions' : undefined}
+			title={picker ? pickerTitle(element, unavailable) : undefined}
+			aria-keyshortcuts={picker ? undefined : 'Shift+Enter'}
+			style={{
+				'--column': element.xpos + 1,
+				'--row': element.ypos + 1
+			}}
 		>
 			<span className="tile-number">{element.number}</span>
-			{selected && selectionMark && (
-				<span className="absolute top-[3px] right-[3px] grid size-[15px] place-items-center rounded-full bg-(--tile-color) text-(--tile-bg)">
-					<Icon name="check" size={12} />
-				</span>
-			)}
+			{selected && <SelectionMark />}
 			<span className="tile-symbol">{element.symbol}</span>
-			<span
-				className={classes(
-					'tile-name',
-					value === undefined ? 'mt-0.5 lg:text-[9px]' : 'mt-[3px]',
-					element.name.length > 9 &&
-						'[@container(max-width:58px)]:invisible [@container(max-width:74px)]:text-[9px]',
-					element.name.length > 7 && '[@container(max-width:50px)]:invisible'
-				)}
-			>
-				{element.name}
-			</span>
-			{value !== undefined && (
-				<span className={classes('tile-value', unknown && 'font-semibold')}>{value}</span>
-			)}
+			<span className={tileNameStyle(element.name, picker)}>{element.name}</span>
+			{!picker && <span className="tile-value">{element.atomicMass}</span>}
 		</button>
 	);
 }

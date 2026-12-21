@@ -1,5 +1,6 @@
 import type { Manifest } from 'vite';
-import { renderToString } from 'react-dom/server';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { NavigationFragment } from '#lib/app/fragment.js';
 import App from '../src/App.js';
 import { sectionPaths, matchPage } from '#lib/app/paths.js';
 import { loadPage } from '#lib/app/routes.js';
@@ -17,13 +18,30 @@ export function preloadsFor(manifest: Manifest, path: string) {
 		assets.add(chunk.file);
 		for (const dependency of chunk.imports ?? []) include(dependency);
 	}
-	if (route) include(`src/pages/${route.name}.tsx`);
+	if (route) include(`src/client/pages/${route.name}.ts`);
 	return [...assets];
 }
 
-export async function prerender(template: string, path: string, preloads: string[] = []) {
+export async function navigationFragment(path: string, compact: (html: string) => Promise<string>) {
 	const page = await loadPage(new URL(path, 'https://periodicity.example'));
-	const markup = renderToString(<App page={page} />);
+	const body = renderToStaticMarkup(
+		<NavigationFragment value={true}>{page.content}</NavigationFragment>
+	);
+	return {
+		title: page.title,
+		description: page.description,
+		body: await compact(body)
+	};
+}
+
+export async function prerender(
+	template: string,
+	path: string,
+	preloads: string[] = [],
+	version?: string
+) {
+	const page = await loadPage(new URL(path, 'https://periodicity.example'));
+	const markup = renderToStaticMarkup(<App page={page} />);
 	const rewriter = new HTMLRewriter()
 		.on('head', {
 			element(head) {
@@ -41,6 +59,7 @@ export async function prerender(template: string, path: string, preloads: string
 		})
 		.on('#app', {
 			element(root) {
+				if (version) root.setAttribute('data-views', version);
 				root.setInnerContent(markup, { html: true });
 			}
 		});

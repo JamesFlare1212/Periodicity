@@ -25,7 +25,7 @@ describe('application HTML and startup', () => {
 	test('the inline bootstrap runs after theme metadata and before the asynchronous application', async () => {
 		const html = await renderAppTemplate(shell);
 		expect(html).toMatch(
-			/<meta name="theme-color"[^>]+>\s*<script>.+?<\/script>.*?<script [^>]*async[^>]*src="\/src\/client.tsx"/s
+			/<meta name="theme-color"[^>]+>\s*<script>.+?<\/script>.*?<script [^>]*async[^>]*src="\/src\/client.ts"/s
 		);
 		expect(html.match(/<script>/g)).toHaveLength(1);
 	});
@@ -79,8 +79,11 @@ describe('static route contract', () => {
 
 test('a calculator preload follows shared imports once and excludes the explorer data', () => {
 	const manifest = {
-		'src/pages/Calculator.tsx': { file: 'calculator.js', imports: ['root', 'shared', 'format'] },
-		'src/pages/Explore.tsx': { file: 'explore.js', imports: ['data'] },
+		'src/client/pages/Calculator.ts': {
+			file: 'calculator.js',
+			imports: ['root', 'shared', 'format']
+		},
+		'src/client/pages/Explore.ts': { file: 'explore.js', imports: ['data'] },
 		root: { file: 'root.js', isEntry: true },
 		data: { file: 'data.js' },
 		shared: { file: 'shared.js', imports: ['format'] },

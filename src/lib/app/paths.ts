@@ -21,3 +21,7 @@ export function matchPage(input: string) {
 		return { name: 'ElementDetails' as const, number: Number(match[1]) };
 	return null;
 }
+
+export function fragmentPath(version: string, path: string, partial = false) {
+	return `/_app/views/${version}${directoryPath(path)}${partial ? 'slots' : 'view'}.json`;
+}

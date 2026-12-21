@@ -1,49 +1,23 @@
-import { useLayoutEffect, useState } from 'react';
 import Icon from '#lib/components/shared/Icon.js';
 import TrendTable from '#lib/components/trends/TrendTable.js';
 import TrendChart from '#lib/components/trends/TrendChart.js';
 import {
-	searchElements,
-	getElement,
+	elements,
 	availableTrends,
 	formatTrendValue,
 	getTrendValue,
 	type Element,
-	type TrendId
+	trendById
 } from '#lib/data/elements.js';
-import { trendsUrl, readTrendsView } from '#lib/app/view-state.js';
-import { usePageState, useViewLink } from '#lib/app/use-view-link.js';
-
-type TrendsView = ReturnType<typeof readTrendsView>;
-
-function normalizeSelection(current: TrendsView) {
-	const { view, element, period } = current;
-	const allowed =
-		element !== null &&
-		view === 'chart' &&
-		(period === 'all' || getElement(element)?.period === Number(period));
-	return { ...current, element: allowed ? element : null };
-}
-
-function initialView(parameters: URLSearchParams) {
-	return normalizeSelection(readTrendsView(parameters));
-}
-export default function Trends({ url }: { url: URL }) {
-	const { write, notice: linkNotice } = useViewLink(url);
-	const [current, setCurrent, latest] = usePageState(url, initialView);
-	const { view, element: chartElement, period, property: selectedTrend } = current;
-	const [query, setQuery] = useState('');
-	useLayoutEffect(() => {
-		if (view === 'chart') setQuery('');
-	}, [view]);
+import { VIEW_DEFAULTS } from '#lib/app/view-state.js';
+export default function Trends() {
+	const { view, period, property: selectedTrend } = VIEW_DEFAULTS.trends;
 	const views = [
 		{ id: 'chart', label: 'Chart' },
 		{ id: 'table', label: 'Data' }
 	] as const;
-	const definition = availableTrends.find((item) => item.id === selectedTrend)!;
-	const filteredElements = searchElements(view === 'table' ? query : '').filter(
-		(element) => period === 'all' || element.period === Number(period)
-	);
+	const definition = trendById[selectedTrend];
+	const filteredElements = elements;
 	const knownElements = filteredElements.filter(
 		(element) => getTrendValue(element, selectedTrend) !== null
 	);
@@ -52,15 +26,8 @@ export default function Trends({ url }: { url: URL }) {
 	);
 	const minimumElement = rankedElements[0];
 	const maximumElement = rankedElements.at(-1);
-	function update(patch: Partial<TrendsView>) {
-		const next = normalizeSelection({ ...latest.current, ...patch });
-
-		setCurrent(next);
-
-		void write(trendsUrl(location, next));
-	}
 	const extreme = (label: string, element: Element | undefined) => (
-		<div className="last:border-l last:border-border last:pl-6 max-sm:last:pl-4">
+		<div data-extreme="" className="last:border-l last:border-border last:pl-6 max-sm:last:pl-4">
 			<span className="mb-2 block text-2xs text-muted">{label}</span>
 			{element ? (
 				<a
@@ -71,7 +38,7 @@ export default function Trends({ url }: { url: URL }) {
 						{element.name}
 					</strong>
 					<span className="font-display text-[19px] text-(--property-color) tabular-nums max-sm:text-lg">
-						{formatTrendValue(element, selectedTrend)}{' '}
+						<span data-value="">{formatTrendValue(element, selectedTrend)}</span>{' '}
 						<small className="font-sans text-[10px] text-muted">{definition.unit}</small>
 					</span>
 				</a>
@@ -84,9 +51,7 @@ export default function Trends({ url }: { url: URL }) {
 	);
 	return (
 		<div className="page-shell">
-			<p className="text-muted" role="status" hidden={!linkNotice}>
-				{linkNotice}
-			</p>
+			<p className="text-muted" role="status" data-link-notice="" hidden></p>
 			<div className="page-intro">
 				<div>
 					<h1 className="page-heading">Periodic trends</h1>
@@ -108,7 +73,7 @@ export default function Trends({ url }: { url: URL }) {
 							<button
 								key={trend.id}
 								className="group/property flex min-h-16.5 w-full items-center gap-3 rounded-lg border border-transparent bg-transparent p-[13px] text-left transition-colors hover:bg-surface aria-pressed:border-border aria-pressed:bg-surface motion-reduce:transition-none max-[801px]:min-h-15.5 max-[801px]:gap-[9px] max-[801px]:p-2.5"
-								onClick={() => update({ property: trend.id })}
+								data-trend={trend.id}
 								aria-pressed={selectedTrend === trend.id}
 								style={{ '--property-color': trend.color }}
 							>
@@ -119,13 +84,12 @@ export default function Trends({ url }: { url: URL }) {
 									</strong>
 									<small className="mt-[3px] block text-2xs text-muted">{trend.unit}</small>
 								</span>
-								{selectedTrend === trend.id && (
-									<Icon
-										className="ml-auto text-(--property-color) max-[801px]:hidden"
-										name="check"
-										size={16}
-									/>
-								)}
+
+								<Icon
+									className="ml-auto hidden text-(--property-color) group-aria-pressed/property:block max-[801px]:hidden!"
+									name="check"
+									size={16}
+								/>
 							</button>
 						))}
 					</div>
@@ -136,8 +100,7 @@ export default function Trends({ url }: { url: URL }) {
 						<select
 							className="max-sm:w-full max-sm:bg-raised max-sm:text-sm"
 							id="mobile-property"
-							value={selectedTrend}
-							onChange={(event) => update({ property: event.currentTarget.value as TrendId })}
+							defaultValue={selectedTrend}
 						>
 							{availableTrends.map((trend) => (
 								<option key={trend.id} value={trend.id}>
@@ -169,6 +132,7 @@ export default function Trends({ url }: { url: URL }) {
 									<p
 										key={item.id}
 										className="invisible mt-[9px] max-w-[60ch] text-label leading-[1.8] text-muted [grid-area:1_/_1] aria-[hidden=false]:visible max-sm:text-xs"
+										data-description={item.id}
 										aria-hidden={selectedTrend !== item.id}
 									>
 										{item.description}
@@ -184,7 +148,7 @@ export default function Trends({ url }: { url: URL }) {
 								<button
 									key={item.id}
 									className="inline-flex min-h-11 items-center justify-center gap-[7px] rounded-[5px] px-2.5 py-2 text-xs text-muted aria-pressed:bg-raised aria-pressed:text-ink max-sm:px-3.5"
-									onClick={() => update({ view: item.id })}
+									data-view={item.id}
 									aria-pressed={view === item.id}
 								>
 									<Icon name={item.id} size={16} />
@@ -201,8 +165,7 @@ export default function Trends({ url }: { url: URL }) {
 							<select
 								className="min-h-11 bg-raised px-3 py-2 text-label"
 								id="period-filter"
-								value={period}
-								onChange={(event) => update({ period: event.currentTarget.value })}
+								defaultValue={period}
 							>
 								<option value="all">All periods</option>
 								{[1, 2, 3, 4, 5, 6, 7].map((item) => (
@@ -216,22 +179,10 @@ export default function Trends({ url }: { url: URL }) {
 							{knownElements.length} of {filteredElements.length} values recorded
 						</span>
 					</div>
-					{view === 'chart' ? (
-						<TrendChart
-							trend={selectedTrend}
-							items={filteredElements}
-							active={chartElement}
-							onSelect={(element) => update({ element })}
-						/>
-					) : (
-						<TrendTable
-							query={query}
-							onQuery={setQuery}
-							filteredElements={filteredElements}
-							definition={definition}
-							period={period}
-						/>
-					)}
+					<TrendChart trend={selectedTrend} />
+					<template id="trend-table">
+						<TrendTable />
+					</template>
 					<div className="mt-[25px] grid grid-cols-2 gap-6 border-t border-border pt-[21px] max-sm:gap-4">
 						{extreme('Lowest recorded', minimumElement)}
 						{extreme('Highest recorded', maximumElement)}

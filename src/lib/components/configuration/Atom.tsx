@@ -1,4 +1,6 @@
-import { Fragment } from 'react';
+import { atomGeometry } from './atom-geometry.js';
+import { NavigationFragment } from '#lib/app/fragment.js';
+import { Fragment, useContext } from 'react';
 import { categoryById, type Element } from '#lib/data/elements.js';
 
 interface Props {
@@ -8,16 +10,9 @@ interface Props {
 	background?: string;
 }
 export default function Atom({ element, compact = false, color, background }: Props) {
+	const omitShells = useContext(NavigationFragment) && !compact;
 	const shellNames = ['K', 'L', 'M', 'N', 'O', 'P', 'Q'];
-	const shells = element.shells.filter((count) => count > 0);
-	function radius(index: number) {
-		return shells.length === 1 ? 112 : 63 + (index / (shells.length - 1)) * 93;
-	}
-	function electronPosition(shell: number, electron: number, count: number) {
-		const angle = (electron / count) * Math.PI * 2 - Math.PI / 2 + shell * 0.38;
-		return { x: 180 + Math.cos(angle) * radius(shell), y: 180 + Math.sin(angle) * radius(shell) };
-	}
-
+	const { shells, radius, electronPosition, label } = atomGeometry(element);
 	return (
 		<figure
 			className="w-full"
@@ -30,32 +25,35 @@ export default function Atom({ element, compact = false, color, background }: Pr
 				className="mx-auto block h-auto w-[min(100%,360px)] overflow-visible"
 				viewBox="0 0 360 360"
 				role="img"
-				aria-label={`${element.name} has ${element.number} electrons distributed across ${shells.length} shells: ${shells.join(', ')}.`}
+				aria-label={label}
+				data-render-shells={omitShells ? '' : undefined}
 			>
 				<title>{`${element.name} electron shells`}</title>
-				{shells.map((count, shell) => (
-					<Fragment key={shell}>
-						<circle
-							className="fill-none stroke-muted stroke-[0.9] [stroke-opacity:0.42]"
-							cx="180"
-							cy="180"
-							r={radius(shell)}
-						/>
-						{Array.from({ length: count }).map((_, electron) => {
-							const position = electronPosition(shell, electron, count);
-							return (
-								<circle
-									key={electron}
-									className="fill-(--element-color)"
-									cx={position.x}
-									cy={position.y}
-									r={shells.length > 5 ? 2.8 : 3.4}
-								/>
-							);
-						})}
-					</Fragment>
-				))}
+				{!omitShells &&
+					shells.map((count, shell) => (
+						<Fragment key={shell}>
+							<circle
+								className="fill-none stroke-muted stroke-[0.9] [stroke-opacity:0.42]"
+								cx="180"
+								cy="180"
+								r={radius(shell)}
+							/>
+							{Array.from({ length: count }).map((_, electron) => {
+								const position = electronPosition(shell, electron, count);
+								return (
+									<circle
+										key={electron}
+										className="fill-(--element-color)"
+										cx={position.x}
+										cy={position.y}
+										r={shells.length > 5 ? 2.8 : 3.4}
+									/>
+								);
+							})}
+						</Fragment>
+					))}
 				<circle
+					data-nucleus=""
 					className="fill-(--element-bg) stroke-(--element-color) stroke-1"
 					cx="180"
 					cy="180"

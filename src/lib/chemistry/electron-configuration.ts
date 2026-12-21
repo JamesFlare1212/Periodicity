@@ -1,4 +1,4 @@
-import { getElement, type Element } from '#lib/data/elements.js';
+import { getElement, type Element } from '#lib/data/catalog.js';
 
 export type ConfigurationView = 'full' | 'short' | 'shell';
 
