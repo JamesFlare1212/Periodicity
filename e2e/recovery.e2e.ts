@@ -247,3 +247,30 @@ test('comparison navigation clears a success message belonging to the old select
 	).toBeVisible();
 	await expect(page.locator('.compare-page [role="status"]')).toHaveText('');
 });
+
+test('a copy started in the same turn as a view switch belongs to the new view', async ({
+	page
+}) => {
+	await page.addInitScript(() => {
+		Object.defineProperty(navigator, 'clipboard', {
+			value: {
+				writeText: (value: string) =>
+					new Promise<void>((resolve) => {
+						Reflect.set(window, 'copiedValue', value);
+						Reflect.set(window, 'completeCopy', resolve);
+					})
+			}
+		});
+	});
+	await page.goto('/element/26/');
+	await ready(page);
+	await page.locator('.configuration-viewer').evaluate((viewer) => {
+		const buttons = Array.from(viewer.querySelectorAll<HTMLButtonElement>('.view-switch button'));
+		buttons.find((button) => button.textContent === 'By shell')!.click();
+		viewer.querySelector<HTMLButtonElement>('.copy-button')!.click();
+	});
+	expect(await page.evaluate(() => Reflect.get(window, 'copiedValue'))).toContain('n=3:');
+	await expect(page.locator('.copy-button')).toHaveText('Copying…');
+	await page.evaluate(() => Reflect.get(window, 'completeCopy')());
+	await expect(page.locator('.copy-button')).toHaveText('Copied');
+});

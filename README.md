@@ -1,6 +1,6 @@
 # Periodicity
 
-An interactive atlas of all 118 chemical elements, rebuilt with **Bun, SvelteKit 3, Svelte 5, TypeScript, and Tailwind CSS 4**.
+An interactive atlas of all 118 chemical elements, built with **React 19, Bun 1.5, TypeScript, and Tailwind CSS 4**.
 
 [![Periodicity desktop periodic table in dark appearance](docs/screenshots/periodicity-desktop.png)](docs/screenshots/periodicity-desktop.png)
 
@@ -10,7 +10,7 @@ Click any screenshot to view the full-size image.
 
 ## Run locally
 
-Requires Bun 1.4.2 or newer. Dependencies and variable fonts are served locally; the application does not need external data requests.
+Install [Bun](https://bun.com/) 1.5.0, the version pinned in `package.json`. Bun runs the entire JavaScript toolchain, including Vite and Playwright. Its built-in checker handles TS and TSX, so local development and CI require no separate Node.js or TypeScript installation. The application serves fonts and element data locally.
 
 ```sh
 bun install --frozen-lockfile
@@ -19,10 +19,11 @@ bun run dev
 
 Open the local URL printed by Vite (normally `http://localhost:5173`).
 
-Run diagnostics, unit tests, data checks, and formatting checks before building. The build prerenders all 122 pages and verifies their descriptions.
+Run diagnostics, unit tests, data checks, and formatting checks before building. The build prerenders all 122 pages and the 404 page. It verifies titles, descriptions, main headings, and the JavaScript files each page needs.
 
 ```sh
 bun run check
+bun run lint
 bun test
 bun run data:check
 bun run format:check
@@ -30,12 +31,12 @@ bun run build
 bun run preview
 ```
 
-Use `bun run format` to format source files and documentation, including the Tailwind utility order in templates.
+Use `bun run format` to run `bun fmt` on source files and documentation. It sorts Tailwind utilities in JSX and `classes()` calls with the project stylesheet. `bun run check` calls the built-in Bun type checker and `bun run lint` runs the built-in linter.
 
 Browser regressions run against the production build. Install Chromium once, including system libraries on Linux, then run:
 
 ```sh
-bunx playwright install --with-deps chromium
+bun --bun playwright install --with-deps chromium
 bun run build
 bun run test:e2e
 ```
@@ -145,33 +146,39 @@ Use Tab to enter or leave the element tiles, arrow keys to move within them, and
 
 `bun run build` writes a fully prerendered static site to `build/`. Serve that directory with a static host that supports directory index files. Every element has its own HTML page at `/element/1/` through `/element/118/`, preserving the original numeric routes.
 
-The static adapter also emits `404.html`. Configure your host to serve it for unknown paths. Do not deploy the source tree or Vite development server as the production site.
+The build also emits `404.html`. Configure your host to serve it for unknown paths. Do not deploy the source tree or Vite development server as the production site.
 
 ## Project structure
 
 ```text
-src/routes/                Pages, route data, and navigation
-src/lib/app/               Startup, theme, comparison state, and URL persistence
+index.html                 HTML shell and startup recovery controls
+src/client.tsx             React startup and hydration
+src/App.tsx                Shared comparison state and page metadata
+src/Layout.tsx             Theme, page structure, and navigation
+src/pages/                 Explorer, trends, comparison, calculator, element details, and 404
+src/lib/app/               Routing, startup, theme, and URL persistence
 src/lib/chemistry/         Formula parsing, atom selection, and electron configurations
 src/lib/components/        Calculator, compare, configuration, table, trends, and shared UI
 src/lib/data/              Typed element lookup, metadata, and number formatting
 src/lib/data/reference/    Original data, normalization, provenance, and license
 src/lib/data/generated/    Committed application and calculator datasets
 src/styles/                Tailwind entry point and shared theme
-scripts/                   Template generation, dataset generation, and build checks
+scripts/                   HTML generation, dataset generation, and build checks
 e2e/                       Playwright browser regressions
 docs/                      Developer guide, design notes, prototype, and screenshots
 ```
 
-Svelte 5 runes drive the interface. SvelteKit 3 uses package subpath imports (`#lib/*`) and its current configuration in `vite.config.ts`. Shared route parsers also drive the pre-hydration bootstrap. URL state uses the effective shallow-navigation URL so repeated interactions preserve selections, display modes, temperature, and filters. Shallow writes are guarded by request ownership before history changes; canceled or stale requests cannot report a successful save or overwrite a newer view.
+Bun renders every route to static HTML using React DOM. Each page preloads its own code and shared modules. The browser hydrates the default views and loads other pages on demand. Shared links that request a different view initialize from the URL while the default content stays hidden. Both the bootstrap and the React pages use the same parsers in [view-state.ts](src/lib/app/view-state.ts).
 
-The explorer and comparison picker share `PeriodicTable.svelte`, `ElementButton.svelte`, layout controls, and keyboard navigation. The explorer mounts one set of 118 tiles and one preview; CSS adapts that same tree for the desktop table, mobile grid, and mobile table. Bun unit tests live beside the modules they protect; browser tests live in `e2e/`.
+The [client router](src/lib/app/navigation.ts) handles same-origin navigation, hash links and browser history. React preserves the selected trend when moving between neighboring elements, and keeps comparison selections in memory across page visits. Individual interactions replace the current URL with the complete view state. Each write checks that its source page and request are still current before changing history.
+
+The explorer and comparison picker share `PeriodicTable.tsx`, `ElementButton.tsx`, layout controls, and keyboard navigation. The explorer mounts one set of 118 tiles and one preview; CSS adapts that same tree for the desktop table, mobile grid, and mobile table. Bun unit tests live beside the modules they protect; browser tests live in `e2e/`.
 
 See the [developer state and regression guide](docs/development-state-machines.md) for transition invariants, reproduced failure sequences, test coverage, and remaining risks. Keep it in sync when changing URL persistence, input priority, modal focus, or async feedback.
 
 ### Styling and design prototype
 
-The Tailwind Vite plugin compiles [the application stylesheet](src/styles/app.css) from the HTML shell, Svelte components, and routes. Put component utilities in the templates and keep shared controls in the Tailwind layers. The [tile utilities](src/styles/tiles.css) group the classes repeated on all 118 buttons to keep the prerendered pages small. The [theme](src/styles/theme.css) defines typography, breakpoints, and paired light and dark colors. Use complete utility names with CSS variables for data-dependent values such as tile coordinates and heatmap colors.
+The Tailwind Vite plugin compiles [the application stylesheet](src/styles/app.css) from the HTML shell, React components, and pages. Put component utilities in the templates and keep shared controls in the Tailwind layers. The [tile utilities](src/styles/tiles.css) group the classes repeated on all 118 buttons to keep the prerendered pages small. The [theme](src/styles/theme.css) defines typography, breakpoints, and paired light and dark colors. Use complete utility names with CSS variables for data-dependent values such as tile coordinates and heatmap colors.
 
 The [design guide](docs/design/README.md) describes table layouts and interactions. To try the [electron configuration prototype](docs/design/electron-configuration.md), run `bun run prototype:build` and open `docs/design/prototype/dist/index.html`. The prototype shares the app’s local fonts, theme, element records, and electron configuration logic. Keep its generated assets together when copying it. The main site build excludes the prototype.
 

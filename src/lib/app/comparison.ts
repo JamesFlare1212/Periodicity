@@ -1,3 +1,6 @@
-import { createContext } from 'svelte';
+import { createContext } from 'react';
 
-export const [getComparison, setComparison] = createContext<{ numbers: number[] }>();
+export const Comparison = createContext<{
+	numbers: number[];
+	remember: (numbers: number[]) => void;
+}>({ numbers: [], remember: () => undefined });

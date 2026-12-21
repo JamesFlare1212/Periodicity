@@ -1,12 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 import { runInNewContext } from 'node:vm';
-import { renderAppTemplate } from '../../../scripts/app-template.js';
+import { bootstrap as buildBootstrap } from '../../../scripts/app-template.js';
 import { THEME_COLORS } from './theme.js';
 import { INITIAL_VIEW_READY_EVENT, INITIAL_VIEW_TIMEOUT_MS } from './initial-view.js';
 
-const html = await renderAppTemplate();
-const bootstrap = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
-if (!bootstrap) throw new Error('The initial view bootstrap is missing.');
+const bootstrap = await buildBootstrap(process.cwd());
 
 function startup(path: string, getTheme = (): string | null => null) {
 	const dataset: Record<string, string> = { theme: 'dark' };
@@ -14,7 +12,7 @@ function startup(path: string, getTheme = (): string | null => null) {
 	const window = new EventTarget();
 	const timeouts = new Map<number, { callback: () => void; delay: number }>();
 	let timerId = 0;
-	runInNewContext(bootstrap!, {
+	runInNewContext(bootstrap, {
 		location: new URL(path, 'https://periodicity.example'),
 		URL,
 		window,
@@ -44,6 +42,9 @@ function initialView(path: string, getTheme = (): string | null => null) {
 describe('prerendered query views', () => {
 	test.each([
 		'/?element=118',
+		'/index.html?element=26',
+		'/calculator/index.html?formula=NaCl',
+		'/element/79/index.html?configuration=shell',
 		'/?display=electronAffinity',
 		'/?temperature=6000',
 		'/?family=actinide',

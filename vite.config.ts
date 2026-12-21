@@ -1,16 +1,11 @@
-import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
-import adapter from '@sveltejs/adapter-static';
+import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
-import { appTemplatePlugin, generateAppTemplate } from './scripts/app-template.js';
+import { appTemplatePlugin } from './scripts/app-template.js';
 
-const appTemplate = await generateAppTemplate();
-
-export default defineConfig({
-	plugins: [
-		tailwindcss(),
-		appTemplatePlugin(),
-		sveltekit({ adapter: adapter({ fallback: '404.html' }), files: { appTemplate } })
-	],
-	server: { host: '0.0.0.0', allowedHosts: true }
-});
+export default defineConfig(({ isPreview }) => ({
+	plugins: [react(), tailwindcss(), appTemplatePlugin()],
+	publicDir: 'static',
+	appType: isPreview ? 'mpa' : 'spa',
+	build: { outDir: 'build', assetsDir: '_app/assets' }
+}));

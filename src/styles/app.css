@@ -4,9 +4,10 @@
 @import './theme.css';
 @import './tiles.css';
 
-@source '../app.html';
-@source '../lib/components/**/*.svelte';
-@source '../routes/**/*.svelte';
+@source '../../index.html';
+@source '../lib/components/**/*.tsx';
+@source '../pages/*.tsx';
+@source '../Layout.tsx';
 
 @custom-variant hover (&:hover);
 @custom-variant short-screen (@media (max-height: 600px));

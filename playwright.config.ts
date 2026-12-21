@@ -31,7 +31,7 @@ export default defineConfig({
 	webServer: process.env.PERIODICITY_TEST_URL
 		? undefined
 		: {
-				command: `bun run preview -- --host 127.0.0.1 --port ${port} --strictPort`,
+				command: `bun run preview -- --host 127.0.0.1 --port ${port} --strictPort --bypass-lock`,
 				url: baseURL,
 				reuseExistingServer: false,
 				timeout: 30000

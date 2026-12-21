@@ -1,0 +1,45 @@
+<!doctype html>
+<html
+	lang="en"
+	class="scroll-pt-25 [scrollbar-gutter:stable] bg-canvas scheme-dark data-[theme=light]:scheme-light max-lg:has-[.mobile-visible]:scroll-pb-[min(50dvh,288px)]"
+	data-theme="dark"
+>
+	<head>
+		<meta charset="utf-8" />
+		<link rel="icon" type="image/x-icon" href="/favicon.ico" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="theme-color" content="#10151e" />
+		<meta name="description" content="" />
+		<link rel="stylesheet" href="/src/styles/app.css" />
+		<script type="module" async src="/src/client.tsx"></script>
+	</head>
+	<body
+		class="font-sans text-base leading-normal text-ink antialiased selection:bg-accent-soft selection:text-accent has-[dialog[open]]:overflow-hidden max-lg:has-[.mobile-visible]:pb-[min(50dvh,288px)]"
+	>
+		<div
+			id="initial-view-loading"
+			class="fixed inset-x-0 top-[clamp(160px,30vh,240px)] hidden p-6 text-center text-sm text-muted initializing:block"
+		>
+			<p id="initial-view-pending" class="load-failed:hidden" role="status">Loading your view…</p>
+			<section
+				id="initial-view-failed"
+				class="hidden load-failed:block"
+				role="alert"
+				aria-labelledby="initial-view-error-heading"
+			>
+				<h1 id="initial-view-error-heading" class="text-2xl text-ink">
+					Your view could not be loaded
+				</h1>
+				<p class="mx-auto my-4 max-w-[48ch]">
+					Check your connection and retry. Your link and requested view have been kept.
+				</p>
+				<button type="button" class="button button-primary m-1" data-retry-initial-view>
+					Retry loading
+				</button>
+				<a class="button m-1" href="?">Open default view</a>
+			</section>
+		</div>
+		<div id="app" class="contents"></div>
+		<div id="page-announcement" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
+	</body>
+</html>

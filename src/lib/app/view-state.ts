@@ -1,3 +1,4 @@
+import { directoryPath } from './paths.js';
 import type { ConfigurationView } from '#lib/chemistry/electron-configuration.js';
 import { availableTrends, categories, trendDefinitions, type TrendId } from '#lib/data/metadata.js';
 import type { CategoryId } from '#lib/data/types.js';
@@ -111,7 +112,7 @@ export function readElementView(parameters: ViewParameters) {
 }
 
 export function needsInitialView(url: { pathname: string; searchParams: ViewParameters }): boolean {
-	const path = url.pathname.replace(/\/$/, '') || '/';
+	const path = directoryPath(url.pathname).slice(0, -1) || '/';
 	let requested: unknown;
 	let initial: unknown;
 	if (path === '/') {
