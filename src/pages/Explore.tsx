@@ -279,6 +279,7 @@ export default function Explore({ url }: { url: URL }) {
 						Add {preview.symbol} to mass
 					</button>
 					<TemperatureControls
+						url={url}
 						temperature={temperature}
 						active={display === 'phase'}
 						onChange={changeTemperature}

@@ -142,6 +142,50 @@ test('returning to Explore resets the link controls and keeps the local workspac
 	await expect(page.getByRole('region', { name: 'Formula C', exact: true })).toBeVisible();
 });
 
+for (const control of ['number input', 'slider'] as const) {
+	test(`Back discards a focused temperature ${control} draft without rewriting history`, async ({
+		page
+	}) => {
+		const original = '/?display=phase&temperature=100';
+		await visit(page, original);
+		const input = page.locator('#temperature-value');
+		const slider = page.locator('#temperature-range');
+		await expect(input).toHaveValue('100');
+
+		await page.getByRole('link', { name: 'Periodicity home' }).click();
+		await expect(page.locator('#display')).toHaveValue('families');
+		await page.getByLabel('Color by').selectOption('phase');
+		await expect(page).toHaveURL('/?display=phase');
+		if (control === 'number input') {
+			await input.fill('200');
+			await expect(page).toHaveURL('/?display=phase&temperature=200');
+		} else {
+			await slider.focus();
+			await slider.evaluate((element: HTMLInputElement) => {
+				element.value = '200';
+				element.dispatchEvent(new Event('input', { bubbles: true }));
+			});
+			await expect(input).toHaveValue('200');
+			await expect(page).toHaveURL('/?display=phase');
+		}
+		const focused = control === 'number input' ? input : slider;
+		await expect(focused).toBeFocused();
+		const forwardUrl = page.url();
+		await page.goBack();
+		await expect(focused).not.toBeFocused();
+		await expect(input).toHaveValue('100');
+		await expect(slider).toHaveValue('100');
+		await expect(page.locator('#phase-description')).toContainText('100 K');
+		await expect(page).toHaveURL(original);
+
+		await page.goForward();
+		const saved = control === 'number input' ? '200' : '298';
+		await expect(input).toHaveValue(saved);
+		await expect(slider).toHaveValue(saved);
+		await expect(page).toHaveURL(forwardUrl);
+	});
+}
+
 test('the comparison layout survives a same-page reset to the default selection', async ({
 	page
 }) => {

@@ -1,26 +1,31 @@
-import { useLayoutEffect, useRef, useState, useEffectEvent } from 'react';
+import { useLayoutEffect, useRef, useEffectEvent } from 'react';
 import { elements, getPhaseAtTemperature } from '#lib/data/elements.js';
+import { usePageState } from '#lib/app/use-view-link.js';
 import { VIEW_DEFAULTS } from '#lib/app/view-state.js';
 import Icon from '#lib/components/shared/Icon.js';
 
+type TemperatureDraft =
+	{ source: 'input'; value: string } | { source: 'slider'; value: number } | null;
+
 export default function TemperatureControls({
+	url,
 	temperature,
 	active,
 	onChange
 }: {
+	url: URL;
 	temperature: number;
 	active: boolean;
 	onChange: (value: number, commit: boolean) => void;
 }) {
 	const DEFAULT_TEMPERATURE = VIEW_DEFAULTS.explore.temperature;
-	const draft = useRef<number | null>(null);
 	const range = useRef<HTMLInputElement>(null);
-	const [inputDraft, setInputDraft] = useState<string | null>(null);
+	const [draft, setDraft, latestDraft] = usePageState<TemperatureDraft>(url, () => null);
 	function commitRange() {
-		if (draft.current === null) return;
-		const value = draft.current;
-		draft.current = null;
-		onChange(value, true);
+		const pending = latestDraft.current;
+		if (pending?.source !== 'slider') return;
+		setDraft(null);
+		onChange(pending.value, true);
 	}
 	const finishChange = useEffectEvent(commitRange);
 	useLayoutEffect(() => {
@@ -30,10 +35,11 @@ export default function TemperatureControls({
 		return () => slider.removeEventListener('change', finish);
 	}, []);
 	function commitInput(input: HTMLInputElement) {
+		if (latestDraft.current?.source !== 'input') return;
 		const value = Number.isFinite(input.valueAsNumber)
 			? Math.min(6000, Math.max(0, input.valueAsNumber))
 			: temperature;
-		setInputDraft(null);
+		setDraft(null);
 		input.value = String(value);
 		if (value !== temperature) onChange(value, true);
 	}
@@ -70,9 +76,8 @@ export default function TemperatureControls({
 					aria-valuetext={`${temperature} kelvin`}
 					onInput={(event) => {
 						const value = Math.round(event.currentTarget.valueAsNumber);
-						draft.current = value;
 						event.currentTarget.value = String(value);
-						setInputDraft(null);
+						setDraft({ source: 'slider', value });
 						onChange(value, false);
 					}}
 					onKeyDown={(event) => {
@@ -83,11 +88,10 @@ export default function TemperatureControls({
 								: 0;
 						if (direction) {
 							event.preventDefault();
-							draft.current = null;
+							setDraft(null);
 							onChange(Math.round(temperature + direction), true);
 						}
 					}}
-
 					onPointerCancel={commitRange}
 					onBlur={commitRange}
 				/>
@@ -110,10 +114,10 @@ export default function TemperatureControls({
 						min="0"
 						max="6000"
 						step="any"
-						value={inputDraft ?? temperature}
+						value={draft?.source === 'input' ? draft.value : temperature}
 						onInput={(event) => {
 							const value = event.currentTarget.valueAsNumber;
-							setInputDraft(event.currentTarget.value);
+							setDraft({ source: 'input', value: event.currentTarget.value });
 							if (Number.isFinite(value) && value >= 0 && value <= 6000) onChange(value, true);
 						}}
 					/>
@@ -130,7 +134,7 @@ export default function TemperatureControls({
 					aria-label={`Reset temperature to ${DEFAULT_TEMPERATURE} K`}
 					title={`Reset temperature to ${DEFAULT_TEMPERATURE} K`}
 					onClick={() => {
-						setInputDraft(null);
+						setDraft(null);
 						onChange(DEFAULT_TEMPERATURE, true);
 					}}
 				>
