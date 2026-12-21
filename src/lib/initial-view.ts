@@ -10,7 +10,14 @@ export function beginInitialView(): void {
 		if (!finished) root.dataset.initialView = 'failed';
 	}
 	function onError(event: Event) {
-		if (event.target === window || event.target instanceof HTMLScriptElement) fail();
+		const target = event.target;
+		if (target === window || target instanceof HTMLScriptElement) {
+			fail();
+		} else if (target instanceof HTMLLinkElement && target.rel === 'modulepreload') {
+			// WebKit can reuse a failed preload even across location.reload(). Refresh
+			// only that resource once. A failed hint alone doesn't mean hydration failed.
+			void fetch(target.href, { cache: 'reload', mode: 'same-origin' }).catch(() => {});
+		}
 	}
 	function retry(event: Event) {
 		if (

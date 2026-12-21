@@ -1,6 +1,7 @@
 <script lang="ts">
-	import { categoryById, getPhaseAtTemperature, type Element } from '#lib/data/elements.js';
-	import { getElementDisplay, type ElementDisplay } from '#lib/element-display.js';
+	import type { Snippet } from 'svelte';
+	import { categoryById, type Element } from '#lib/data/elements.js';
+	import { getElementDisplay, phaseReading, type ElementDisplay } from '#lib/element-display.js';
 	import Atom from '#lib/components/Atom.svelte';
 	import ElectronConfiguration from '#lib/components/ElectronConfiguration.svelte';
 	import Icon from '#lib/components/Icon.svelte';
@@ -8,15 +9,21 @@
 		element,
 		display = 'families',
 		temperature = 298.15,
-		onconfiguration
+		onconfiguration,
+		mobileAdd,
+		outside = false,
+		onunlock
 	}: {
 		element: Element;
 		display?: ElementDisplay;
 		temperature?: number;
+		mobileAdd: Snippet;
+		outside?: boolean;
+		onunlock?: () => void;
 		onconfiguration?: (element: Element, trigger: HTMLButtonElement) => void;
 	} = $props();
 	let category = $derived(categoryById[element.category]);
-	let phase = $derived(getPhaseAtTemperature(element, temperature));
+	let phase = $derived(phaseReading(element, temperature));
 	let presentation = $derived(getElementDisplay(element, display, temperature));
 	let description = $derived(
 		element.summary
@@ -33,12 +40,20 @@
 	<div class="specimen" class:unknown={presentation.unknown}>
 		<span class="specimen-number">{element.number}</span><span class="specimen-symbol"
 			>{element.symbol}</span
-		><span class="specimen-mass">{element.atomicMass}</span>
+		><span class="specimen-mass">{element.atomicMass} u</span>
 	</div>
 	<div class="preview-copy">
+		{#if onunlock}<button
+				class="icon-button unlock"
+				type="button"
+				aria-label={`Unlock ${element.name} preview`}
+				title="Unlock preview (Esc)"
+				onclick={onunlock}><Icon name="close" size={17} /></button
+			>{/if}
 		<div class="preview-name">
 			<h2>{element.name}</h2>
 			<span class="family"><i></i>{category.label}</span>
+			{#if outside}<span class="outside">Outside filter</span>{/if}
 		</div>
 		<p class="description">{description}</p>
 		<div class="preview-properties">
@@ -51,15 +66,16 @@
 					{presentation.label}
 				</span>
 			{/if}
-			<span
+			<span class="configuration"
 				><b><ElectronConfiguration configuration={element.electronConfiguration} /></b>Electron
 				configuration</span
 			>
 			{#if display !== 'phase'}
-				<span><b class="phase">{phase}</b>State at {Math.round(temperature)} K</span>
+				<span><b class="phase">{phase.value}</b>{phase.label}</span>
 			{/if}
 		</div>
 		<div class="preview-actions">
+			{@render mobileAdd()}
 			{#if onconfiguration}
 				<button
 					type="button"
@@ -79,9 +95,28 @@
 </div>
 
 <style>
+	.unlock {
+		position: absolute;
+		right: 0;
+		top: 0;
+		color: var(--muted);
+		background: transparent;
+		border: 0;
+	}
+	.unlock:hover {
+		color: var(--text);
+		background: var(--surface-raised);
+	}
+	.outside {
+		font-size: 11px;
+		color: var(--danger);
+	}
+	.preview-name {
+		padding-right: 28px;
+	}
 	.preview {
 		display: grid;
-		grid-template-columns: 99px minmax(0, 1fr) 140px;
+		grid-template-columns: 99px minmax(0, 1fr) 124px;
 		align-items: center;
 		gap: 22px;
 		height: 100%;
@@ -100,7 +135,7 @@
 		padding: 9px 11px;
 	}
 	.specimen.unknown {
-		opacity: 0.5;
+		border-style: dashed;
 	}
 	.specimen-number {
 		font-size: 13px;
@@ -187,7 +222,7 @@
 		display: flex;
 		align-items: center;
 		flex-wrap: wrap;
-		gap: 0 20px;
+		gap: 0 14px;
 	}
 	.configuration-link {
 		min-height: 44px;
@@ -245,30 +280,111 @@
 			gap: 10px 12px;
 		}
 	}
-	@media (max-width: 1000px) {
-		.preview {
-			height: auto;
-			align-items: start;
+
+	@media (min-width: 1001px) and (max-width: 1180px) {
+		.preview-name {
+			gap: 3px 9px;
+		}
+		.description {
+			min-height: 1.55em;
+			-webkit-line-clamp: 1;
+			line-clamp: 1;
+		}
+		.preview-properties {
+			margin: 8px 0;
+			gap: 6px 9px;
 		}
 	}
-	@media (max-width: 760px) {
+	@media (max-width: 1000px) {
 		.preview {
-			padding: 18px;
-			gap: 16px;
-		}
-		.preview-name {
-			gap: 5px;
-		}
-		.preview-name h2 {
-			font-size: clamp(20px, 6vw, 24px);
-			overflow-wrap: anywhere;
-		}
-		.preview-properties b {
-			font-size: 11px;
+			position: relative;
+			height: auto;
+			grid-template-columns: 60px minmax(0, 1fr);
+			gap: 6px 12px;
+			padding: 12px 16px;
 		}
 		.specimen {
+			height: auto;
+			width: 60px;
+			padding: 4px 6px;
+			grid-row: 1/3;
 			align-self: start;
-			margin-top: 3px;
+		}
+		.specimen-symbol {
+			font-size: 30px;
+			line-height: 1;
+			margin: 1px 0;
+		}
+		.specimen-number,
+		.specimen-mass {
+			font-size: 10px;
+		}
+		.preview-copy {
+			display: contents;
+		}
+		.preview-name {
+			gap: 2px 9px;
+			padding-right: 32px;
+		}
+		.preview-name h2 {
+			font-size: 20px;
+			overflow-wrap: anywhere;
+		}
+		.preview-properties {
+			margin: 0;
+			gap: 6px 14px;
+			align-items: center;
+		}
+		.preview-properties span {
+			gap: 0;
+		}
+		.description,
+		.preview-properties .configuration {
+			display: none;
+		}
+		.preview-actions {
+			grid-column: 1/-1;
+			gap: 6px 10px;
+		}
+		.details-link {
+			background: var(--accent);
+			color: var(--on-accent);
+			padding: 6px;
+			border-radius: 8px;
+			flex: 1;
+			justify-content: center;
+			text-align: center;
+			font-weight: 600;
+		}
+		.configuration-link {
+			font-size: 12px;
+		}
+		.unlock {
+			top: 4px;
+			right: 6px;
+		}
+	}
+	@media (max-width: 540px) {
+		.preview-actions {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+		.configuration-link {
+			grid-column: 1/-1;
+			grid-row: 1;
+			min-height: 44px;
+			text-align: left;
+		}
+		.details-link {
+			gap: 3px;
+		}
+	}
+	@media (max-width: 360px) {
+		.preview {
+			padding-inline: 10px;
+		}
+		.preview-name .family {
+			display: none;
 		}
 	}
 </style>

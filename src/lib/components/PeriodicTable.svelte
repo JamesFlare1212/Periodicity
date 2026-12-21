@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { onMount, type Snippet } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
+	import { onMount, tick, type Snippet } from 'svelte';
 	import { elements, type Element, type CategoryId } from '#lib/data/elements.js';
 	import { getElementNeighbor } from '#lib/ui/element-navigation.js';
 	import { isFocusAvailable, restoreFocus } from '#lib/ui/focus.js';
@@ -12,7 +13,7 @@
 		tile,
 		content,
 		mobileContent = false,
-		contentHeight,
+		bounded = false,
 		matched,
 		selectedFamilies = [],
 		onfamily
@@ -20,15 +21,36 @@
 		mobileView?: 'grid' | 'table';
 		variant?: 'explore' | 'picker';
 		label: string;
-		tile: Snippet<[Element]>;
+		tile: Snippet<[Element, number]>;
 		content?: Snippet;
 		mobileContent?: boolean;
-		contentHeight?: string;
+		bounded?: boolean;
 		matched?: Set<number>;
 		selectedFamilies?: CategoryId[];
 		onfamily?: (category: CategoryId) => void;
 	} = $props();
 	let grid: HTMLDivElement;
+	const narrow = new MediaQuery('(max-width: 1000px)');
+	let rovingNumber = $state(1);
+	let gridMode = $derived(narrow.current && mobileView === 'grid');
+	let tabStop = $derived(
+		gridMode && matched && !matched.has(rovingNumber)
+			? elements.find((item) => matched.has(item.number))?.number
+			: rovingNumber
+	);
+	let dock = $state<HTMLDivElement>();
+	// A touch selection can open the dock over the very row that was tapped.
+	export async function revealElement(number: number) {
+		await tick();
+		const target = grid?.querySelector<HTMLButtonElement>('[data-element="' + number + '"]');
+		if (!target || !isFocusAvailable(target)) return;
+		const rect = target.getBoundingClientRect();
+		const bottom =
+			narrow.current && mobileContent && dock ? dock.getBoundingClientRect().top : innerHeight;
+		if (rect.bottom > bottom - 6 || rect.top < 6)
+			target.scrollIntoView({ block: 'center', inline: 'nearest' });
+	}
+
 	let focusOwner: HTMLElement | null = null;
 	onMount(() => {
 		const observer = new ResizeObserver(() => {
@@ -92,12 +114,7 @@
 
 <div class="periodic-table" class:picker={variant === 'picker'}>
 	{#if content}
-		<div
-			class="table-content"
-			class:mobile-visible={mobileContent}
-			class:bounded={contentHeight !== undefined}
-			style:--preview-height={contentHeight}
-		>
+		<div bind:this={dock} class="table-content" class:mobile-visible={mobileContent} class:bounded>
 			{@render content()}
 		</div>
 	{/if}
@@ -107,7 +124,7 @@
 		class:mobile-table={mobileView === 'table'}
 		role="region"
 		aria-label={label}
-		tabindex="0"
+		tabindex={narrow.current && mobileView === 'table' ? 0 : -1}
 	>
 		<div
 			class="periodic-grid"
@@ -115,6 +132,10 @@
 			onfocusin={(event) => {
 				const target = event.target;
 				focusOwner = target instanceof HTMLElement && target.dataset.element ? target : null;
+				if (focusOwner) {
+					rovingNumber = Number(focusOwner.dataset.element);
+					if (narrow.current && variant === 'explore') void revealElement(rovingNumber);
+				}
 			}}
 			onfocusout={(event) => {
 				const next = event.relatedTarget;
@@ -138,7 +159,7 @@
 					onkeydown={(event) => navigate(event, element)}
 					role="presentation"
 				>
-					{@render tile(element)}
+					{@render tile(element, tabStop === element.number ? 0 : -1)}
 				</div>
 			{/each}
 			{#each series as family}
@@ -236,6 +257,7 @@
 		grid-column: 1;
 	}
 	.tile-position {
+		scroll-margin-block: 8px;
 		min-width: 0;
 		min-height: 0;
 		grid-column: var(--element-column);
@@ -280,14 +302,23 @@
 		}
 		.table-content.mobile-visible {
 			display: block;
-			position: static;
+			position: fixed;
+			z-index: 5;
+			left: 0;
+			right: 0;
+			bottom: 0;
+			top: auto;
 			width: auto;
-			height: var(--preview-height, auto);
-			padding: 0;
-			margin-bottom: 10px;
+			max-height: min(50dvh, 360px);
+			overflow: auto;
+			overscroll-behavior: contain;
+			box-shadow: 0 -6px 24px #0002;
+			height: auto;
+			padding: 0 0 env(safe-area-inset-bottom);
+			margin: 0;
 			background: var(--surface);
 			border: 1px solid var(--border);
-			border-radius: var(--radius);
+			border-radius: var(--radius) var(--radius) 0 0;
 		}
 		.periodic-grid {
 			--table-layout: grid;

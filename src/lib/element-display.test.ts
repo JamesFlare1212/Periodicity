@@ -122,7 +122,7 @@ describe('element display presentation', () => {
 		expect(getElementDisplay(astatine, 'phase', 2000)).toEqual({
 			color: 'var(--phase-unknown)',
 			background: 'color-mix(in srgb, var(--phase-unknown) 12%, var(--surface))',
-			label: 'State at 2000 K',
+			label: 'Estimated at 2000 K',
 			value: 'unknown',
 			unit: '',
 			unknown: true
@@ -130,14 +130,14 @@ describe('element display presentation', () => {
 		expect(getElementDisplay(astatine, 'phase', 100)).toEqual({
 			color: 'var(--phase-solid)',
 			background: 'color-mix(in srgb, var(--phase-solid) 12%, var(--surface))',
-			label: 'State at 100 K',
+			label: 'Estimated at 100 K',
 			value: 'solid',
 			unit: '',
 			unknown: false
 		});
 		expect(getElementDisplay(element('Br'), 'phase')).toMatchObject({
 			color: 'var(--phase-liquid)',
-			label: `State at ${Math.round(ROOM_TEMPERATURE)} K`,
+			label: `Estimated at ${ROOM_TEMPERATURE} K`,
 			value: 'liquid',
 			unknown: false
 		});
@@ -146,5 +146,17 @@ describe('element display presentation', () => {
 			value: 'gas',
 			unknown: false
 		});
+	});
+});
+
+test('temperature labels keep the precision used to classify a phase transition', () => {
+	const gallium = element('Ga');
+	expect(getElementDisplay(gallium, 'phase', 302.8)).toMatchObject({
+		label: 'Estimated at 302.8 K',
+		value: 'solid'
+	});
+	expect(getElementDisplay(gallium, 'phase', 303)).toMatchObject({
+		label: 'Estimated at 303 K',
+		value: 'liquid'
 	});
 });

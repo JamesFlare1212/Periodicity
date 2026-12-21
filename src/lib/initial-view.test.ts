@@ -50,6 +50,7 @@ describe('prerendered query views', () => {
 		'/trends/?property=density',
 		'/trends?view=table',
 		'/trends/?period=7',
+		'/trends/?element=79',
 		'/compare/?elements=118,103,88,1',
 		'/compare/?elements=',
 		'/calculator/?formula=CuSO4%C2%B75H2O',

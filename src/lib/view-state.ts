@@ -15,7 +15,8 @@ export const VIEW_DEFAULTS = {
 	trends: {
 		property: 'ionizationEnergy' as TrendId,
 		view: 'chart' as 'chart' | 'table',
-		period: 'all'
+		period: 'all',
+		element: null as number | null
 	},
 	compare: { elements: [6, 14] as readonly number[] },
 	calculator: { formula: 'H2O' },
@@ -62,6 +63,11 @@ export function readTrendsView(parameters: ViewParameters) {
 	const requestedProperty = parameters.get('property');
 	const requestedPeriod = parameters.get('period');
 	const requestedView = parameters.get('view');
+	const id = parameters.get('element') ?? '';
+	const element =
+		/^\d+$/.test(id) && Number(id) >= 1 && Number(id) <= 118 && requestedView !== 'table'
+			? Number(id)
+			: null;
 	return {
 		property: availableTrends.some((trend) => trend.id === requestedProperty)
 			? (requestedProperty as TrendId)
@@ -73,7 +79,8 @@ export function readTrendsView(parameters: ViewParameters) {
 		period:
 			requestedPeriod && /^[1-7]$/.test(requestedPeriod)
 				? requestedPeriod
-				: VIEW_DEFAULTS.trends.period
+				: VIEW_DEFAULTS.trends.period,
+		element
 	};
 }
 
@@ -128,4 +135,39 @@ export function needsInitialView(url: { pathname: string; searchParams: ViewPara
 		return false;
 	}
 	return JSON.stringify(requested) !== JSON.stringify(initial);
+}
+
+// Replace only the fields owned by the route. Other parameters and fragments survive.
+function withParameters(base: Pick<URL, 'href'>, values: Record<string, string | number | null>) {
+	const url = new URL(base.href);
+	for (const [key, value] of Object.entries(values)) {
+		if (value === null) url.searchParams.delete(key);
+		else url.searchParams.set(key, String(value));
+	}
+	return url;
+}
+export function exploreUrl(base: Pick<URL, 'href'>, view: typeof VIEW_DEFAULTS.explore) {
+	return withParameters(base, {
+		element: view.element,
+		family: view.families.join(',') || null,
+		display: view.display === VIEW_DEFAULTS.explore.display ? null : view.display,
+		temperature: view.temperature === VIEW_DEFAULTS.explore.temperature ? null : view.temperature
+	});
+}
+export function trendsUrl(base: Pick<URL, 'href'>, view: typeof VIEW_DEFAULTS.trends) {
+	return withParameters(base, {
+		property: view.property,
+		view: view.view === 'table' ? 'table' : null,
+		period: view.period === 'all' ? null : view.period,
+		element: view.view === 'chart' ? view.element : null
+	});
+}
+export function compareUrl(base: Pick<URL, 'href'>, numbers: readonly number[]) {
+	return withParameters(base, { elements: numbers.join(',') });
+}
+export function calculatorUrl(base: Pick<URL, 'href'>, formula: string) {
+	return withParameters(base, { formula });
+}
+export function configurationUrl(base: Pick<URL, 'href'>, configuration: ConfigurationView) {
+	return withParameters(base, { configuration });
 }

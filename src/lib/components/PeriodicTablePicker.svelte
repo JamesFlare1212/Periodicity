@@ -21,7 +21,7 @@
 		onselect: (element: Element) => void;
 	} = $props();
 	let table: PeriodicTable;
-	let focusedNumber = $state(1);
+
 	let mobileView = $state<'grid' | 'table'>('grid');
 	const selectedNumbers = $derived(new Set(selected.map((element) => element.number)));
 	const full = $derived(selected.length >= limit);
@@ -33,11 +33,7 @@
 
 <div class="periodic-picker" aria-busy={pending}>
 	<div class="mobile-toolbar">
-		{#if selected.length > 0 && comparisonHref}
-			<a href={comparisonHref}>View comparison<Icon name="chevron-down" size={16} /></a>
-		{:else}
-			<span>Choose up to {limit} elements.</span>
-		{/if}
+		<span>Element layout</span>
 		<LayoutSwitch value={mobileView} onchange={(value) => (mobileView = value)} />
 	</div>
 	<p class="scroll-hint" class:mobile-table={mobileView === 'table'}>
@@ -58,7 +54,7 @@
 				{/if}
 			</div>
 		{/snippet}
-		{#snippet tile(element)}
+		{#snippet tile(element, tabindex)}
 			{@const chosen = selectedNumbers.has(element.number)}
 			{@const unavailable = pending || (full && !chosen)}
 			<ElementButton
@@ -76,8 +72,7 @@
 					'. ' +
 					(chosen ? 'Remove from comparison' : 'Add to comparison')}
 				aria-describedby={descriptionId}
-				tabindex={focusedNumber === element.number ? 0 : -1}
-				onfocus={() => (focusedNumber = element.number)}
+				{tabindex}
 				onclick={() => {
 					if (!unavailable) onselect(element);
 				}}
@@ -103,15 +98,12 @@
 		color: var(--muted);
 		font-size: 12px;
 	}
-	.table-help a,
-	.mobile-toolbar > a {
+	.table-help a {
 		display: inline-flex;
 		align-items: center;
 		gap: 6px;
 		min-height: 44px;
 		color: var(--accent);
-	}
-	.table-help a {
 		margin-top: 6px;
 		font-size: 13px;
 	}

@@ -46,7 +46,9 @@
 	{#if selected && selectionMark}<span class="selection-mark"><Icon name="check" size={12} /></span
 		>{/if}
 	<span class="symbol">{element.symbol}</span>
-	<span class="name">{element.name}</span>
+	<span class="name" class:long={element.name.length > 9} class:medium={element.name.length > 7}
+		>{element.name}</span
+	>
 	{#if value !== undefined}<span class="value">{value}</span>{/if}
 </button>
 
@@ -54,6 +56,7 @@
 	.element-tile {
 		height: 100%;
 		width: 100%;
+		container-type: inline-size;
 		min-width: 0;
 		position: relative;
 		border: 1px solid color-mix(in srgb, var(--tile-color) 18%, transparent);
@@ -79,16 +82,26 @@
 		border-color: var(--tile-color);
 		box-shadow: inset 0 0 0 1px var(--tile-color);
 	}
-	.element-tile.unknown,
-	.element-tile.unavailable {
-		opacity: 0.4;
+	.element-tile.unknown {
+		color: var(--muted);
+		border-style: dashed;
+		background:
+			repeating-linear-gradient(135deg, transparent 0 5px, var(--border) 5px 6px), var(--surface);
+	}
+	.element-tile.unknown .value {
+		font-weight: 600;
 	}
 	.element-tile.unavailable {
 		cursor: not-allowed;
+		opacity: 0.72;
 	}
-	.element-tile.dimmed {
-		opacity: 0.18;
+	.element-tile.unavailable:not(:focus-visible),
+	.element-tile.dimmed:not(.selected, :focus-visible, :hover) {
+		color: var(--muted);
+		background: var(--surface);
+		border-color: var(--border);
 	}
+	.element-tile.selected,
 	.element-tile:focus-visible,
 	.element-tile.dimmed:hover,
 	.element-tile.unknown:hover {
@@ -118,17 +131,14 @@
 	.value {
 		flex-shrink: 0;
 		line-height: 1.4;
-		max-width: 100%;
 		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
 	}
 	.name {
-		font-size: clamp(8px, 0.72vw, 10px);
+		font-size: 10px;
 		margin-top: 3px;
 	}
 	.value {
-		font-size: clamp(8px, 0.67vw, 10px);
+		font-size: 10px;
 		font-variant-numeric: tabular-nums;
 	}
 	.without-value {
@@ -166,6 +176,40 @@
 		}
 		.value {
 			font-size: 10px;
+		}
+	}
+	@container (max-width: 74px) {
+		.name.long {
+			font-size: 9px;
+		}
+	}
+	@container (max-width: 65px) {
+		.name,
+		.without-value .name {
+			font-size: 9px;
+		}
+	}
+	@container (max-width: 58px) {
+		.name.long {
+			visibility: hidden;
+		}
+	}
+	@container (max-width: 50px) {
+		.name.medium {
+			visibility: hidden;
+		}
+		.value {
+			font-size: 9px;
+		}
+	}
+	@container (max-width: 46px) {
+		.name {
+			display: none;
+		}
+		.value {
+			font-size: clamp(8px, 20cqi, 9px);
+			margin-top: 6px;
+			letter-spacing: -0.03em;
 		}
 	}
 </style>

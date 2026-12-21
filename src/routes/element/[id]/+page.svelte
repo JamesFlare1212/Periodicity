@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
+	import { getComparison } from '#lib/ui/comparison.js';
 	import Atom from '#lib/components/Atom.svelte';
 	import ElectronConfigurationViewer from '#lib/components/ElectronConfigurationViewer.svelte';
 	import { type ConfigurationView } from '#lib/chemistry/electron-configuration.js';
@@ -10,9 +11,12 @@
 	import TrendChart from '#lib/components/TrendChart.svelte';
 	import { categoryById, getElement, availableTrends, type TrendId } from '#lib/data/elements.js';
 	import type { PageData } from './$types';
+	import { phaseReading } from '#lib/element-display.js';
 	import { formatNumber } from '#lib/format.js';
-	import { VIEW_DEFAULTS, readElementView } from '#lib/view-state.js';
+	import { configurationUrl, VIEW_DEFAULTS, readElementView } from '#lib/view-state.js';
 	import { createViewLinkWriter } from '#lib/ui/view-link.js';
+
+	const comparison = getComparison();
 	let linkNotice = $state('');
 	const writeViewLink = createViewLinkWriter(
 		(url) => goto(url, { shallow: true, replace: true, reset: false }),
@@ -22,6 +26,12 @@
 
 	let { data }: { data: PageData } = $props();
 	let element = $derived(data.element);
+	const estimate = $derived(phaseReading(element, VIEW_DEFAULTS.explore.temperature));
+	const alreadySelected = $derived(comparison.numbers.includes(element.number));
+	const canAdd = $derived(!alreadySelected && comparison.numbers.length < 4);
+	const comparisonIds = $derived(
+		canAdd ? [...comparison.numbers, element.number] : comparison.numbers
+	);
 	let category = $derived(categoryById[element.category]);
 	let previous = $derived(getElement(element.number - 1));
 	let next = $derived(getElement(element.number + 1));
@@ -36,8 +46,7 @@
 
 	function changeConfigurationView(view: ConfigurationView) {
 		configurationView = view;
-		const url = new URL(effectiveUrl.href);
-		url.searchParams.set('configuration', view);
+		const url = configurationUrl(effectiveUrl, view);
 		void writeViewLink(url);
 	}
 	function neighborHref(number: number) {
@@ -84,7 +93,8 @@
 	<section class="element-hero" aria-labelledby="element-title">
 		<div class="specimen">
 			<div class="specimen-top">
-				<span>{element.number}</span><span>{text(element.phase)}</span>
+				<span>{element.number}</span>
+				<span>Standard state<br /><strong>{text(element.phase)}</strong></span>
 			</div>
 			<span class="element-symbol">{element.symbol}</span>
 			<span class="specimen-mass">{number(element.atomicMass)}</span>
@@ -100,13 +110,27 @@
 				{element.summary ||
 					`Explore the atomic structure and physical properties of ${element.name}.`}
 			</p>
+			{#if element.phase === 'unknown' && estimate.value !== 'unknown'}
+				<div class="standard-state">
+					{estimate.label} · {text(estimate.value)}. The reference has no recorded standard state.
+				</div>
+			{/if}
 			<div class="discovery-line">
 				<span>Discovery</span>
 				<strong>{text(element.yearDiscovered)}</strong>
 				{#if element.discoveredBy}<span class="discoverer">({element.discoveredBy})</span>{/if}
 			</div>
+			<div class="compare-action">
+				<a class="button" href={`/compare/?elements=${comparisonIds.join(',')}`}>
+					<Icon name="compare" size={16} />{canAdd
+						? `Add ${element.symbol} to comparison`
+						: 'View comparison'}
+				</a>
+				{#if !canAdd && !alreadySelected}<span
+						>All four slots are filled. Remove an element to add {element.symbol}.</span
+					>{/if}
+			</div>
 		</div>
-
 		<div class="atom-preview"><Atom {element} /></div>
 	</section>
 
@@ -199,7 +223,7 @@
 				<h2 id="trends-heading">Across the table</h2>
 				<a
 					class="chart-link"
-					href={`/trends/?property=${selectedTrend}`}
+					href={`/trends/?property=${selectedTrend}&element=${element.number}`}
 					aria-label="Explore all periodic trends"><Icon name="external" size={18} /></a
 				>
 			</div>
@@ -265,6 +289,21 @@
 </div>
 
 <style>
+	.compare-action {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 10px;
+		grid-column: 1/-1;
+		margin-top: 16px;
+		font-size: 13px;
+	}
+	.standard-state {
+		grid-column: 1/-1;
+		color: var(--muted);
+		font-size: 13px;
+		margin-top: 12px;
+	}
 	.element-toolbar {
 		display: flex;
 		align-items: center;
@@ -320,6 +359,8 @@
 		font-variant-numeric: tabular-nums;
 	}
 	.specimen-top span:last-child {
+		text-align: right;
+		line-height: 1.35;
 		font-family: var(--font-body);
 		font-size: 12px;
 	}
@@ -697,6 +738,10 @@
 		.element-summary {
 			font-size: 14px;
 			line-height: 1.7;
+		}
+		.compare-action,
+		.standard-state {
+			margin: 0;
 		}
 		.element-story {
 			display: contents;

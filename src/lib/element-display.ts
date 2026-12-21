@@ -40,12 +40,12 @@ export function getElementDisplay(
 	}
 
 	if (display === 'phase') {
-		const phase = getPhaseAtTemperature(element, temperature);
+		const { value: phase, label } = phaseReading(element, temperature);
 		const color = `var(--phase-${phase})`;
 		return {
 			color,
 			background: `color-mix(in srgb, ${color} 12%, var(--surface))`,
-			label: `State at ${Math.round(temperature)} K`,
+			label,
 			value: phase,
 			unit: '',
 			unknown: phase === 'unknown'
@@ -70,4 +70,19 @@ export function getElementDisplay(
 		unit: unknown ? '' : definition.unit,
 		unknown
 	};
+}
+
+/** Estimated state at ordinary pressure, distinct from the recorded standard state. */
+export function phaseReading(element: Element, temperature: number) {
+	return {
+		value: getPhaseAtTemperature(element, temperature),
+		label: `Estimated at ${temperature} K`
+	};
+}
+
+export function compactMeasurement(value: string) {
+	const number = Number(value);
+	if (number > 0 && number < 0.01 && value.length > 6)
+		return number.toExponential().replace('e-', 'e−');
+	return value;
 }

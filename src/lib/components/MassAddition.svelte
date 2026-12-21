@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import Icon from './Icon.svelte';
 	import FormulaDisplay from './FormulaDisplay.svelte';
 	import type { Element } from '#lib/data/elements.js';
@@ -9,12 +10,14 @@
 		result,
 		onundo,
 		onclose,
+		mobileAdd,
 		embedded = false
 	}: {
 		selection: Element[];
 		result: MolarMassResult;
 		onundo: () => void;
 		onclose: () => void;
+		mobileAdd: Snippet;
 		embedded?: boolean;
 	} = $props();
 	const massFormat = new Intl.NumberFormat('en-US', {
@@ -69,6 +72,7 @@
 		</div>
 	</div>
 	<footer>
+		{@render mobileAdd()}
 		<p>
 			{result.totalAtoms}
 			{result.totalAtoms === 1 ? 'atom' : 'atoms'} · Right-click to add more
@@ -197,37 +201,31 @@
 		text-decoration: underline;
 		text-underline-offset: 4px;
 	}
+
 	@media (max-width: 1000px) {
-		.mass-equation {
-			font-size: 16px;
-		}
-		.mass-result {
-			margin-top: auto;
-		}
-		.compound {
-			height: 2.8em;
-			max-height: 2.8em;
-		}
-	}
-	@media (max-width: 600px) {
 		.mass-addition {
-			padding: 12px 14px;
+			height: auto;
+			padding: 6px 14px;
+			gap: 5px;
+		}
+		.mass-equation {
+			flex: none;
+			max-height: 40px;
+			min-height: 22px;
+			font-size: 14px;
 		}
 		.mass-result {
-			display: grid;
-			grid-template-columns: minmax(0, 1fr);
 			gap: 6px;
 		}
-		.total {
-			margin-left: auto;
-		}
-		footer {
-			display: grid;
-			grid-template-columns: minmax(0, 1fr) auto;
+		.mass-value {
+			font-size: 22px;
 		}
 		footer p {
-			line-height: 1.5;
-			min-height: 3em;
+			display: none;
+		}
+		footer a {
+			flex: 1;
+			justify-content: center;
 		}
 	}
 </style>

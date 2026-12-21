@@ -1,5 +1,3 @@
-import { elements } from '../data/elements';
-
 export interface FormulaElement {
 	symbol: string;
 	name: string;
@@ -25,7 +23,8 @@ export interface MolarMassResult {
 export class FormulaError extends Error {
 	constructor(
 		message: string,
-		public readonly position: number = 0
+		public readonly position: number = 0,
+		public readonly length: number = 1
 	) {
 		super(message);
 		this.name = 'FormulaError';
@@ -42,7 +41,7 @@ export function normalizeFormula(formula: string): string {
 /** Parse neutral formulas, nested groups, and dot-separated hydrates. */
 export function parseFormula(
 	input: string,
-	dataset: readonly FormulaElement[] = elements
+	dataset: readonly FormulaElement[]
 ): Map<string, number> {
 	const formula = normalizeFormula(input);
 	if (!formula) throw new FormulaError('Enter a chemical formula, such as H2O.');
@@ -134,7 +133,8 @@ export function parseFormula(
 				if (!symbols.has(symbol)) {
 					throw new FormulaError(
 						`“${symbol}” is not an element symbol. Check its spelling and capitalization.`,
-						start
+						start,
+						symbol.length
 					);
 				}
 				add(atoms, new Map([[symbol, positiveInteger()]]));
@@ -193,7 +193,7 @@ export function parseFormula(
 
 export function calculateMolarMass(
 	input: string,
-	dataset: readonly FormulaElement[] = elements
+	dataset: readonly FormulaElement[]
 ): MolarMassResult {
 	const atoms = parseFormula(input, dataset);
 	const bySymbol = new Map(dataset.map((element) => [element.symbol, element]));

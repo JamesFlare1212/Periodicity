@@ -1,5 +1,6 @@
 <script lang="ts">
 	import '../app.css';
+	import { setComparison } from '#lib/ui/comparison.js';
 	import { page } from '$app/state';
 	import { beforeNavigate } from '$app/navigation';
 	import { onMount, tick } from 'svelte';
@@ -7,6 +8,9 @@
 	import { restoreTheme, saveTheme, type Theme } from '#lib/theme.js';
 	import { markAppReady } from '#lib/initial-view.js';
 	import { canApplyViewLink, invalidatePendingViewLinks } from '#lib/ui/view-link.js';
+
+	const comparison = $state({ numbers: [] as number[] });
+	setComparison(comparison);
 	beforeNavigate((navigation) => {
 		if (navigation.type === 'goto' && navigation.shallow && navigation.to) {
 			if (!canApplyViewLink(navigation.to.url, navigation.from?.url ?? new URL(location.href)))
@@ -32,12 +36,6 @@
 	];
 </script>
 
-<svelte:head
-	><meta
-		name="description"
-		content="Explore all 118 chemical elements. Discover periodic trends, compare properties, and calculate molecular mass with Periodicity."
-	/></svelte:head
->
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header">
 	<div class="header-inner">

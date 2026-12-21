@@ -22,8 +22,8 @@ Open the local URL printed by Vite (normally `http://localhost:5173`).
 ```sh
 bun run check       # Svelte and strict TypeScript diagnostics
 bun test            # Data, URL state, keyboard navigation, and chemistry
-bun run data:check  # Verify the committed runtime data matches its sources
-bun run build       # Prerender the application and all 118 element pages
+bun run data:check  # Verify the element and calculator datasets
+bun run build       # Prerender and check descriptions on all 122 pages
 bun run preview     # Serve the production build locally
 bun run format      # Format the source and documentation
 bun run format:check
@@ -39,7 +39,7 @@ bun run test:e2e
 
 The Playwright suite starts its own local preview server and covers startup failure/retry, URL initialization, batched updates, search aliases, comparison limits, mixed pointer/keyboard previews, responsive focus recovery, clipboard races, history failures, mobile keyboard navigation, and saved appearance. It will not silently reuse an occupied port; set `PERIODICITY_TEST_PORT` to choose another, or explicitly set `PERIODICITY_TEST_URL` to test a known existing build.
 
-Chromium is the default. With the required browser binaries and system libraries installed, set `PERIODICITY_TEST_BROWSERS=chromium,firefox,webkit` to exercise all three engines (POSIX shell syntax). See the developer guide below for commands and environment limitations.
+Chromium is the default. Weekly and manually dispatched CI runs also exercise Firefox and WebKit. With the required browser binaries and system libraries installed, set `PERIODICITY_TEST_BROWSERS=chromium,firefox,webkit` to exercise all three engines (POSIX shell syntax). See the developer guide below for commands and environment limitations.
 
 Shared links keep the requested view hidden until it is initialized. If scripts fail or initialization exceeds 15 seconds, **Retry loading** preserves the link; **Open default view** explicitly opens the prerendered default instead. Slow initialization can still finish after the recovery prompt appears.
 
@@ -47,7 +47,9 @@ Shared links keep the requested view hidden until it is initialized. If scripts 
 
 ### Periodic table
 
-Explore all 118 elements, highlight one or more families, and select a tile to inspect its atomic mass, electron configuration, and physical state. Use **Color by** to switch between family colors, physical states, and property heatmaps; the example below maps electronegativity with fluorine selected.
+Find an element by name, symbol, or atomic number. The search also accepts spellings such as aluminium, sulphur and caesium. Use the arrow keys and Enter to select a suggestion. Choosing a result outside the current families clears that filter.
+
+Select a tile to lock its preview. Select it again to open its detail page, or use the close button or Escape to unlock it. A locked preview stays available when you filter out its family. Use **Color by** to switch between family colors, physical states, and property heatmaps; the example below maps electronegativity with fluorine selected.
 
 [![Periodic table colored by electronegativity with fluorine selected](screenshots/periodicity-heatmap.png)](screenshots/periodicity-heatmap.png)
 
@@ -71,11 +73,15 @@ Build a formula directly on the periodic table: right-click tiles or focus a til
 
 Choose **Physical state** in the **Color by** menu, then adjust the slider or enter a temperature from **0–6,000 K**. The table updates its colors and solid, liquid, gas, and unknown counts; the example shows the estimated states at **1,000 K**.
 
-These states are educational approximations at ordinary pressure. Missing measurements remain unknown, and transitions without a liquid interval are handled separately. Desktop controls keep their layout space when hidden; small windows collapse it to keep the grid close to the toolbar.
+The number field accepts fractional kelvin. Dragging updates the colors and counts immediately and saves the temperature in the link when you finish. The visible scale gives the endpoints and unit of each heatmap. A dashed, hatched tile indicates a missing measurement.
+
+These states are educational approximations at ordinary pressure. Element pages and comparison rows label the recorded standard state separately. Missing measurements remain unknown, and transitions without a liquid interval are handled separately. Desktop controls keep their layout space when hidden; small windows collapse it to keep the grid close to the toolbar.
 
 [![Periodic table showing estimated physical states at 1000 kelvin](screenshots/periodicity-temperature.png)](screenshots/periodicity-temperature.png)
 
 ### Periodic trends
+
+Click a chart point, use the keyboard, or pick an element from the menu to share its exact selection. For example, `/trends/?property=density&element=79` opens gold. Pointer movement temporarily previews other elements without changing the link.
 
 Follow six properties: ionization energy, electronegativity, atomic radius, electron affinity, density, and melting point. Filter by period and inspect exact values on the interactive chart, or switch to **Data** for a sortable, searchable, paginated table. Missing measurements appear as gaps or unavailable values, rather than zeroes.
 
@@ -96,7 +102,7 @@ Open an element’s page to read its original summary, discovery information, an
 
 ### Compare elements
 
-Select up to four elements directly on the comparison page’s periodic table, then inspect their atomic structure and physical and chemical properties side by side. Full electron configurations highlight orbitals whose occupancies differ; the example compares **carbon, silicon, germanium, and tin** from group 14.
+Select up to four elements using search or the comparison table. The action on an element page adds it to the comparison you last viewed in the current app session. A new visit to an element link starts a fresh comparison. The comparison URL contains the full selection. On small screens the selected symbols and a jump to the results stay in reach as you scroll through the grid. Full electron configurations highlight orbitals whose occupancies differ; the example compares **carbon, silicon, germanium, and tin** from group 14.
 
 Click a selected tile again or its label to remove it, or use **Clear all** to start over. Arrow keys move between tiles, and Enter or Space selects them. Small screens offer a grid and a horizontally scrollable full table, and selections are saved in the page’s URL for sharing.
 
@@ -106,13 +112,13 @@ Click a selected tile again or its label to remove it, or use **Clear all** to s
 
 Enter a chemical formula to calculate its molar mass, atom counts, each element’s contribution, and mass percentages. Formulas such as `H2O`, `C6H12O6`, `Ca(OH)2`, and `K4[Fe(CN)6]` support nested parentheses and brackets, pasted subscripts, and middle-dot hydrates.
 
-The example calculates **copper sulfate pentahydrate**, `CuSO4·5H2O`, at **249.682 g/mol**, with a breakdown of all four elements. Use the built-in examples to try another formula, or share a calculated formula through the page’s URL.
+The example calculates **copper sulfate pentahydrate**, `CuSO4·5H2O`, at **249.682 g/mol**, with a breakdown of all four elements. On small screens the answer appears immediately after the input, above the examples. An invalid symbol is selected for correction. Use the built-in examples to try another formula, or share a calculated formula through the page’s URL.
 
 [![Copper sulfate pentahydrate molar mass calculation with atom counts, elemental contributions, and mass percentages](screenshots/periodicity-calculator.png)](screenshots/periodicity-calculator.png)
 
 ### Mobile layout, appearance, and accessibility
 
-On small screens, the default element grid remains readable and element previews size to their content. The Table control shows the complete 18-group layout in a labeled scroll region. Selecting an element locks its preview; select it again to open its detail page. Family filtering remains available above the grid.
+On small screens the grid opens without a default preview. Selecting an element opens a bottom panel with its properties, configuration, mass and detail actions. The Table control shows the complete 18-group layout in a labeled scroll region. Selecting an element locks its preview; select it again to open its detail page. Family filtering remains available above the grid.
 
 <details>
 <summary>Mobile preview</summary>
@@ -123,7 +129,7 @@ On small screens, the default element grid remains readable and element previews
 
 </details>
 
-Use arrow keys to move around the desktop periodic table or mobile grid, and Enter or Space to select. All controls have visible focus indicators. Both appearances are paired independently, respect reduced motion, and remember the selected appearance when browser storage is available.
+Use Tab to enter or leave the element tiles, arrow keys to move within them, and Enter or Space to select. All controls have visible focus indicators. Both appearances are paired independently, respect reduced motion, and remember the selected appearance when browser storage is available.
 
 <details>
 <summary>Light appearance</summary>
@@ -146,7 +152,7 @@ src/lib/components/         Shared table layout, element buttons, viewers, and c
 src/lib/data/               Generated runtime data, original records, metadata, and provenance
 src/lib/chemistry/          Formula and electron-configuration logic with unit tests
 src/lib/ui/                 Keyboard navigation, view-link persistence, and unit tests
-src/lib/view-state.ts       Shared route defaults and URL parameter parsing
+src/lib/view-state.ts       Shared route defaults, URL parsing and serialization
 scripts/                    Reference-data generation
 e2e/                        Playwright browser regressions
 src/app.css                 Paired theme tokens, fonts, and shared controls
@@ -164,7 +170,7 @@ See the [developer state and regression guide](help/development-state-machines.m
 
 This rewrite preserves the original project's 118-element dataset and its curated property corrections. The original general records came from [Periodic-Table-JSON](https://github.com/Bowserinator/Periodic-Table-JSON); numeric properties came from `periodic-table@0.0.8`. Both are vendored as reference data. See [provenance and units](src/lib/data/PROVENANCE.md) and the [upstream data license](src/lib/data/periodic-table-LICENSE.txt).
 
-`scripts/generate-elements.ts` normalizes those records into the committed `elements.generated.json`, containing the properties used by the application. The browser reads this prepared dataset directly. Development and production builds check its freshness; after changing reference records or normalization, regenerate and commit the result:
+`scripts/generate-elements.ts` normalizes those records into the committed `elements.generated.json`, containing the properties used by the application. The calculator loads only the five fields in `masses.generated.json`. Both datasets are generated from the same records. Development and production builds check its freshness; after changing reference records or normalization, regenerate and commit both files.
 
 ```sh
 bun run data:generate

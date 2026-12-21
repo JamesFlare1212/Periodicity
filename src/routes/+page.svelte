@@ -7,7 +7,7 @@
 		categories,
 		elements,
 		getElement,
-		getPhaseAtTemperature,
+		getTrendRange,
 		trendDefinitions,
 		type Element,
 		type CategoryId,
@@ -20,10 +20,12 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import PeriodicTable from '#lib/components/PeriodicTable.svelte';
 	import LayoutSwitch from '#lib/components/LayoutSwitch.svelte';
-	import { VIEW_DEFAULTS, readExploreView } from '#lib/view-state.js';
+	import { exploreUrl, VIEW_DEFAULTS, readExploreView } from '#lib/view-state.js';
 	import { calculateElementSelection } from '#lib/chemistry/element-selection.js';
 	import { createViewLinkWriter } from '#lib/ui/view-link.js';
-	import { restoreFocus } from '#lib/ui/focus.js';
+	import ElementSearch from '#lib/components/ElementSearch.svelte';
+	import TemperatureControls from '#lib/components/TemperatureControls.svelte';
+	import { isFocusAvailable, restoreFocus } from '#lib/ui/focus.js';
 
 	const DEFAULT_TEMPERATURE = VIEW_DEFAULTS.explore.temperature;
 	let linkNotice = $state('');
@@ -44,6 +46,8 @@
 	let mobileView = $state<'grid' | 'table'>('grid');
 	let massSelection = $state<Element[]>([]);
 	let massAddButton: HTMLButtonElement;
+	let mobileAddButton: HTMLButtonElement | undefined;
+	let table: PeriodicTable;
 	let massTrigger: HTMLButtonElement | undefined;
 	let massResult = $derived(calculateElementSelection(massSelection));
 	let massAnnouncement = $derived(
@@ -52,23 +56,17 @@
 			: ''
 	);
 	let effectiveUrl = $derived(page.shallow?.url ?? page.url);
-	let preview = $derived(selected ?? hovered ?? focused ?? getElement(6)!);
+
 	let matches = $derived(
 		elements.filter(
 			(element) => selectedFamilies.length === 0 || selectedFamilies.includes(element.category)
 		)
 	);
 	let matchedNumbers = $derived(new Set(matches.map((element) => element.number)));
-	let phaseCounts = $derived(
-		elements.reduce(
-			(counts, element) => {
-				counts[getPhaseAtTemperature(element, temperature)]++;
-				return counts;
-			},
-			{ solid: 0, liquid: 0, gas: 0, unknown: 0 }
-		)
-	);
-	let isTrend = $derived(display !== 'families' && display !== 'phase');
+	let fallback = $derived(matchedNumbers.has(6) ? getElement(6)! : matches[0]);
+	let preview = $derived(selected ?? hovered ?? focused ?? fallback);
+	let dockVisible = $derived(Boolean(selected || focused || massResult));
+
 	let trend = $derived(trendDefinitions.find((item) => item.id === display));
 
 	$effect(() => {
@@ -83,16 +81,33 @@
 	function update() {
 		// Serialize the whole local view: goto resolves asynchronously, so a second
 		// event may run before effectiveUrl contains the previous event's patch.
-		const params = {
-			element: selected ? String(selected.number) : null,
-			family: selectedFamilies.join(',') || null,
-			display: display === 'families' ? null : display,
-			temperature: temperature === DEFAULT_TEMPERATURE ? null : String(temperature)
-		};
-		const url = new URL(effectiveUrl.href);
-		for (const [key, value] of Object.entries(params))
-			value ? url.searchParams.set(key, value) : url.searchParams.delete(key);
-		void writeViewLink(url);
+		void writeViewLink(
+			exploreUrl(effectiveUrl, {
+				element: selected ? String(selected.number) : null,
+				families: selectedFamilies,
+				display,
+				temperature
+			})
+		);
+	}
+	async function locate(element: Element) {
+		if (!matchedNumbers.has(element.number)) selectedFamilies = [];
+		selected = element;
+		hovered = null;
+		update();
+		await tick();
+		table.focusElement(element.number);
+		void table.revealElement(element.number);
+	}
+	function unlock(restore = false) {
+		const previous = selected;
+		selected = null;
+		hovered = null;
+		update();
+		if (restore && previous) {
+			table.focusElement(matchedNumbers.has(previous.number) ? previous.number : fallback.number);
+			focused = null;
+		}
 	}
 	function selectElement(element: Element) {
 		if (selected?.number === element.number) {
@@ -102,6 +117,7 @@
 		selected = element;
 		hovered = null;
 		update();
+		void table.revealElement(element.number);
 	}
 	function openConfiguration(element: Element, trigger: HTMLButtonElement) {
 		selected = element;
@@ -123,7 +139,10 @@
 	async function closeMass() {
 		massSelection = [];
 		await tick();
-		restoreFocus(massTrigger, massAddButton);
+		const fallbackButton = isFocusAvailable(mobileAddButton) ? mobileAddButton : massAddButton;
+		if (!isFocusAvailable(massTrigger) && !isFocusAvailable(fallbackButton))
+			table?.focusElement(fallback.number);
+		else restoreFocus(massTrigger, fallbackButton);
 	}
 	function undoMass() {
 		if (massSelection.length === 1) {
@@ -140,11 +159,10 @@
 		display = value;
 		update();
 	}
-	function changeTemperature(value: string) {
-		temperature = Math.min(6000, Math.max(0, Number(value) || 0));
+	function changeTemperature(value: number, commit: boolean) {
+		temperature = Math.min(6000, Math.max(0, value));
 		display = 'phase';
-		update();
-		return temperature;
+		if (commit) update();
 	}
 </script>
 
@@ -161,146 +179,115 @@
 	}}
 	onkeydown={(event) => {
 		if (configurationElement) return;
-		if (!event.defaultPrevented && event.key === 'Escape' && massSelection.length > 0) {
+		if (event.defaultPrevented || event.key !== 'Escape') return;
+		if (massSelection.length > 0) {
 			event.preventDefault();
 			void closeMass();
+		} else if (selected) {
+			event.preventDefault();
+			unlock();
 		}
 	}}
 />
-<svelte:head><title>Periodicity — An atlas of the elements</title></svelte:head>
+<svelte:head
+	><title>Periodicity — An atlas of the elements</title><meta
+		name="description"
+		content="Explore all 118 chemical elements. Discover periodic trends, compare properties, and calculate molecular mass with Periodicity."
+	/></svelte:head
+>
 <div class="page-shell explore-page">
 	<p class="sr-only" role="status">{massAnnouncement}</p>
 	<p class="text-muted" role="status" hidden={!linkNotice}>{linkNotice}</p>
 	<div class="page-intro">
-		<div>
-			<h1 class="page-heading">The periodic table.</h1>
-			<p class="page-description">Meet the elements that make everything.</p>
-		</div>
-		<div class="heading-note">
-			<span class="live-dot"></span><span>118 elements. Endless discoveries.</span>
-		</div>
-	</div>
-	<div class="table-toolbar">
-		<div class="toolbar-controls">
-			<div class="display-field">
-				<label for="display">Color by</label><select
-					id="display"
-					value={display}
-					onchange={(event) => changeDisplay(event.currentTarget.value as typeof display)}
-					><option value="families">Element family</option><option value="phase"
-						>Physical state</option
-					>{#each trendDefinitions as item}<option value={item.id}>{item.label}</option
-						>{/each}</select
-				>
-			</div>
-			<button
-				type="button"
-				class="button quick-mass-add"
-				bind:this={massAddButton}
-				aria-label={`Add ${preview.symbol} to mass, ${preview.name}`}
-				title="Add the previewed element, or right-click any element tile"
-				onclick={(event) => addToMass(preview, event.currentTarget)}
-				><Icon name="plus" size={17} />Add {preview.symbol} to mass</button
-			>
+		<h1 class="page-heading">The periodic table.</h1>
+		<div class="find">
+			<ElementSearch onchoose={locate} />
 			<div class="mobile-view">
 				<LayoutSwitch value={mobileView} onchange={(value) => (mobileView = value)} />
 			</div>
 		</div>
-		<div
-			class="temperature-panel"
-			class:inactive={display !== 'phase'}
-			inert={display !== 'phase'}
-			aria-hidden={display !== 'phase'}
-		>
-			<div class="temperature-control">
-				<label for="temperature-range">Temperature</label>
-				<input
-					id="temperature-range"
-					type="range"
-					min="0"
-					max="6000"
-					step="1"
-					value={temperature}
-					aria-valuetext={`${temperature} kelvin`}
-					oninput={(event) => changeTemperature(event.currentTarget.value)}
-				/>
-				<div class="temperature-value">
-					<label class="sr-only" for="temperature-value">Temperature in kelvin</label>
-					<input
-						id="temperature-value"
-						type="number"
-						min="0"
-						max="6000"
-						step="1"
-						value={temperature}
-						oninput={(event) => {
-							event.currentTarget.value = String(changeTemperature(event.currentTarget.value));
-						}}
-					/>
-					<span aria-hidden="true">K</span>
-				</div>
-				<button
-					type="button"
-					class="icon-button temperature-reset"
-					aria-label={`Reset temperature to ${DEFAULT_TEMPERATURE} K`}
-					title={`Reset temperature to ${DEFAULT_TEMPERATURE} K`}
-					onclick={() => changeTemperature(String(DEFAULT_TEMPERATURE))}
-					><Icon name="reset" size={17} /></button
-				>
-			</div>
-			<div class="phase-counts">
-				{#each ['solid', 'liquid', 'gas', 'unknown'] as state}<span
-						style={`--phase-color:var(--phase-${state})`}
-						><i></i>{state} <b>{phaseCounts[state as keyof typeof phaseCounts]}</b></span
-					>{/each}
-			</div>
+	</div>
+	<div class="table-toolbar">
+		<div class="display-field">
+			<label for="display">Color by</label><select
+				id="display"
+				value={display}
+				onchange={(event) => changeDisplay(event.currentTarget.value as typeof display)}
+				><option value="families">Element family</option><option value="phase"
+					>Physical state</option
+				>{#each trendDefinitions as item}<option value={item.id}>{item.label}</option
+					>{/each}</select
+			>
 		</div>
-	</div>
-	<div class="mobile-family-filter">
-		<label for="mobile-family">Family</label><select
-			id="mobile-family"
-			value="summary"
-			onchange={(event) => {
-				if (event.currentTarget.value) filterFamily(event.currentTarget.value as CategoryId);
-				else reset();
-				event.currentTarget.value = 'summary';
-			}}
-			><option value="summary" disabled
-				>{selectedFamilies.length === 0
-					? 'All element families'
-					: `${selectedFamilies.length} ${selectedFamilies.length === 1 ? 'family' : 'families'} selected`}</option
-			><option value="">Reset filters</option>{#each categories as family}<option value={family.id}
-					>{selectedFamilies.includes(family.id) ? '✓ ' : ''}{family.label}</option
-				>{/each}</select
+		<div class="mobile-family-filter">
+			<label for="mobile-family">Family</label><select
+				id="mobile-family"
+				value="summary"
+				onchange={(event) => {
+					if (event.currentTarget.value) filterFamily(event.currentTarget.value as CategoryId);
+					else reset();
+					event.currentTarget.value = 'summary';
+				}}
+				><option value="summary" disabled
+					>{selectedFamilies.length === 0
+						? 'All families'
+						: `${selectedFamilies.length} ${selectedFamilies.length === 1 ? 'family' : 'families'} selected`}</option
+				><option value="">Reset filters</option>{#each categories as family}<option
+						value={family.id}
+						>{selectedFamilies.includes(family.id) ? '✓ ' : ''}{family.label}</option
+					>{/each}</select
+			>
+		</div>
+		<button
+			type="button"
+			class="button quick-mass-add"
+			bind:this={massAddButton}
+			aria-label={`Add ${preview.symbol} to mass, ${preview.name}`}
+			title="Add the previewed element, or right-click any element tile"
+			onclick={(event) => addToMass(preview, event.currentTarget)}
+			><Icon name="plus" size={17} />Add {preview.symbol} to mass</button
 		>
+
+		<TemperatureControls {temperature} active={display === 'phase'} onchange={changeTemperature} />
 	</div>
-	<div class="table-caption">
-		{#if isTrend && trend}
-			<span class="table-caption-right"
-				>{trend.label}
-				<span
-					class="heatmap-key"
-					style={`--heatmap-color:${display === 'electronAffinity' ? trend.color : 'var(--accent)'}`}
-				>
-					{#if display === 'electronAffinity'}0{/if}<i aria-hidden="true"></i>
-					{display === 'electronAffinity' ? 'More energy released' : 'Low to high'}
-				</span>
+	{#if trend}
+		{@const range = getTrendRange(trend.id)}
+		<div class="table-caption">
+			<span>{trend.label} · {trend.unit}</span>
+			<span
+				class="heatmap-key"
+				style:--heatmap-color={display === 'electronAffinity' ? trend.color : 'var(--accent)'}
+			>
+				{range.min}<i aria-hidden="true"></i>{range.max}
 			</span>
-		{/if}
-	</div>
+			<span class="missing-key">Unknown</span>
+		</div>
+	{/if}
+	{#snippet mobileAdd()}
+		<button
+			type="button"
+			class="button quick-mass-add dock-add"
+			bind:this={mobileAddButton}
+			aria-label={`Add ${preview.symbol} to mass, ${preview.name}`}
+			onclick={(event) => addToMass(preview, event.currentTarget)}
+			><Icon name="plus" size={16} />Add {preview.symbol} to mass</button
+		>
+	{/snippet}
 	<div class="periodic-workspace">
 		<PeriodicTable
+			bind:this={table}
 			{mobileView}
 			label="Periodic table, horizontally scrollable on small screens"
 			matched={matchedNumbers}
 			{selectedFamilies}
 			onfamily={filterFamily}
-			mobileContent
-			contentHeight={massResult ? 'var(--mass-preview-height)' : undefined}
+			mobileContent={dockVisible}
+			bounded={!!massResult}
 		>
 			{#snippet content()}
 				{#if massResult}
 					<MassAddition
+						{mobileAdd}
 						selection={massSelection}
 						result={massResult}
 						onundo={undoMass}
@@ -309,6 +296,9 @@
 					/>
 				{:else}
 					<ElementPreview
+						{mobileAdd}
+						outside={!!selected && !matchedNumbers.has(selected.number)}
+						onunlock={selected ? () => unlock(true) : undefined}
 						element={preview}
 						{display}
 						{temperature}
@@ -316,8 +306,9 @@
 					/>
 				{/if}
 			{/snippet}
-			{#snippet tile(element)}
+			{#snippet tile(element, tabindex)}
 				<ElementTile
+					{tabindex}
 					{element}
 					selected={selected?.number === element.number}
 					dimmed={!matchedNumbers.has(element.number)}
@@ -360,9 +351,7 @@
 		<div>
 			<span class="sample-cell">6 <b>C</b></span>
 			<p>
-				<b>A world inside every square.</b><span
-					>Click to lock an element. Right-click or Shift+Enter to add to mass.</span
-				>
+				<span>Select to lock, Esc to unlock. Right-click or Shift+Enter to add to mass.</span>
 			</p>
 		</div>
 		<a href="/trends/">Discover the patterns <Icon name="arrow-right" size={17} /></a>
@@ -379,34 +368,25 @@
 
 <style>
 	.explore-page {
-		--mass-preview-height: 240px;
-		padding-bottom: 30px;
+		padding-block: 24px 30px;
 	}
-	.heading-note {
-		font-size: 12px;
-		color: var(--muted);
-		display: flex;
+	.page-intro {
 		align-items: center;
-		gap: 8px;
+		margin-bottom: 16px;
 	}
-	.live-dot {
-		width: 6px;
-		height: 6px;
-		background: var(--accent);
-		border-radius: 50%;
+	.find {
+		display: flex;
+		gap: 10px;
+		align-items: center;
+		justify-content: flex-end;
+		flex: 1;
 	}
 	.table-toolbar {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
-		gap: 16px;
-		padding-bottom: 16px;
+		gap: 14px;
+		padding-bottom: 10px;
 		border-bottom: 1px solid var(--border);
-	}
-	.toolbar-controls {
-		display: flex;
-		gap: 12px;
-		align-items: center;
 	}
 	.display-field {
 		display: flex;
@@ -441,117 +421,49 @@
 	.mobile-view {
 		display: none;
 	}
-	.temperature-panel {
-		flex: 0 1 960px;
-		min-width: 0;
-		margin-left: auto;
-		padding: 4px 12px;
-		display: grid;
-		grid-template-columns: minmax(240px, 1fr) auto;
-		gap: 4px 12px;
-		align-items: center;
-	}
-	.temperature-panel.inactive {
-		visibility: hidden;
-	}
-	.temperature-control {
+	.table-caption,
+	.heatmap-key,
+	.missing-key {
 		display: flex;
 		align-items: center;
-		gap: 8px;
-		min-width: 0;
-	}
-	.temperature-control label {
-		font-size: 12px;
-		white-space: nowrap;
-	}
-	.temperature-value {
-		position: relative;
-		flex-shrink: 0;
-	}
-	.temperature-reset {
-		flex-shrink: 0;
-		color: var(--text);
-	}
-	.temperature-value span {
-		position: absolute;
-		right: 10px;
-		top: 50%;
-		transform: translateY(-50%);
-		color: var(--muted);
-		font-size: 12px;
-		pointer-events: none;
-	}
-	.temperature-control input[type='range'] {
-		flex: 1;
-		width: 120px;
-		min-width: 70px;
-		max-width: 240px;
-		margin: 0;
-		padding: 0;
-		accent-color: var(--accent);
-		border: 0;
-	}
-	.temperature-control input[type='number'] {
-		width: 100px;
-		padding-left: 8px;
-		padding-right: 28px;
-		font-size: 13px;
-		font-variant-numeric: tabular-nums;
-	}
-	.temperature-control input[type='number']::-webkit-inner-spin-button {
-		opacity: 1;
-		cursor: pointer;
-	}
-	.phase-counts {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px 10px;
-		font-size: 12px;
-	}
-	.phase-counts span {
-		display: flex;
-		gap: 6px;
-		align-items: center;
-		white-space: nowrap;
-		text-transform: capitalize;
-		color: var(--phase-color);
-	}
-	.phase-counts i {
-		width: 5px;
-		height: 5px;
-		background: currentColor;
-		border-radius: 50%;
-	}
-	.phase-counts b {
-		font-weight: 400;
-		min-width: 3ch;
-		font-variant-numeric: tabular-nums;
 	}
 	.table-caption {
-		display: flex;
 		flex-wrap: wrap;
+		gap: 5px 18px;
 		justify-content: flex-end;
-		gap: 16px;
-		margin: 16px 0 8px;
 		color: var(--muted);
-		font-size: 11px;
-		min-height: 1.5em;
+		font-size: 12px;
+		margin: 10px 0 0;
 	}
-	.table-caption-right {
-		display: flex;
-		align-items: center;
-		gap: 12px;
+	.missing-key {
+		gap: 6px;
+	}
+	.missing-key::before {
+		content: '';
+		width: 14px;
+		height: 12px;
+		border: 1px dashed var(--muted);
+		background: repeating-linear-gradient(135deg, transparent 0 4px, var(--border) 4px 5px);
+	}
+	.periodic-workspace {
+		margin-top: 12px;
+	}
+	.dock-add {
+		display: none;
 	}
 	.heatmap-key {
-		display: flex;
 		gap: 5px;
-		align-items: center;
 	}
 	.heatmap-key i {
+		border: 1px solid var(--border);
 		display: block;
-		width: 48px;
-		height: 5px;
-		background: linear-gradient(90deg, var(--surface), var(--heatmap-color, var(--accent)));
+		width: 80px;
+		height: 10px;
+		background: linear-gradient(
+			90deg,
+			var(--surface),
+			color-mix(in srgb, var(--heatmap-color) 30%, var(--surface))
+		);
 		border-radius: 2px;
 	}
 	.legend-wrap {
@@ -662,9 +574,7 @@
 		gap: 3px;
 		font-size: 11px;
 	}
-	.explore-bottom p b {
-		font-weight: 500;
-	}
+
 	.explore-bottom p span {
 		color: var(--muted);
 	}
@@ -679,69 +589,77 @@
 	.mobile-family-filter {
 		display: none;
 	}
-	@media (max-width: 1200px) {
-		.temperature-panel {
-			grid-template-columns: minmax(0, 1fr);
-		}
-		.phase-counts {
-			grid-column: 1 / -1;
-		}
-	}
 	@media (max-width: 1000px) {
-		.heading-note {
-			display: none;
+		.explore-page {
+			padding-top: 16px;
 		}
-		.periodic-workspace {
-			margin-top: 16px;
-		}
-		.table-toolbar {
+		.page-intro {
 			flex-direction: column;
 			align-items: stretch;
 			gap: 12px;
+			margin-bottom: 12px;
 		}
-		.temperature-panel {
-			flex: none;
-			margin-left: 0;
-		}
-		.temperature-panel.inactive {
-			display: none;
-		}
-		.toolbar-controls {
-			width: 100%;
-			gap: 8px;
-			align-items: flex-end;
-		}
-		.display-field {
-			flex: 1;
-			min-width: 0;
-			flex-direction: column;
-			align-items: stretch;
-			gap: 6px;
-		}
-		.display-field select {
-			width: 100%;
-			min-width: 0;
+		.page-heading {
+			font-size: clamp(22px, 4vw, 30px);
 		}
 		.mobile-view {
 			display: block;
 		}
+		.table-toolbar {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 12px;
+			padding: 0;
+			border: 0;
+		}
+		.display-field,
 		.mobile-family-filter {
 			display: flex;
-			align-items: center;
-			gap: 12px;
-			margin-top: 16px;
-		}
-		.mobile-family-filter label {
-			font-size: 12px;
-			color: var(--muted);
-		}
-		.mobile-family-filter select {
-			flex: 1;
+			flex-direction: column;
+			align-items: stretch;
+			gap: 5px;
 			min-width: 0;
+		}
+		.display-field label,
+		.mobile-family-filter label {
+			font-size: 13px;
+			color: var(--muted);
+			font-weight: 500;
+		}
+		.display-field select,
+		.mobile-family-filter select {
+			background: var(--surface);
+			border: 1px solid var(--border);
 			font-size: 14px;
+			font-weight: 500;
+			min-height: 44px;
+			min-width: 0;
+			width: 100%;
+			padding: 0 8px;
+		}
+		.quick-mass-add {
+			display: none;
+		}
+		.dock-add {
+			display: inline-flex;
+			flex: 1;
+			width: auto;
+			min-width: 0;
+			padding: 6px;
+			font-size: 12px;
 		}
 		.table-caption {
-			display: none;
+			justify-content: flex-start;
+			gap: 5px 12px;
+		}
+		.periodic-workspace {
+			margin-top: 16px;
+		}
+		:global(html:has(.explore-page .mobile-visible)) {
+			scroll-padding-bottom: min(50dvh, 288px);
+		}
+		:global(body:has(.explore-page .mobile-visible)) {
+			padding-bottom: min(50dvh, 288px);
 		}
 		.legend-wrap {
 			margin-top: 20px;
@@ -762,42 +680,6 @@
 		}
 		.explore-bottom > a {
 			max-width: 120px;
-			font-size: 11px;
-		}
-	}
-
-	@media (max-width: 760px) {
-		.explore-page {
-			--mass-preview-height: 340px;
-		}
-	}
-	@media (max-width: 360px) {
-		.explore-page {
-			--mass-preview-height: 384px;
-		}
-	}
-
-	@media (max-width: 600px) {
-		.toolbar-controls {
-			display: grid;
-			grid-template-columns: minmax(0, 1fr) auto;
-			align-items: center;
-		}
-		.display-field {
-			grid-column: 1 / -1;
-		}
-		.quick-mass-add {
-			width: 100%;
-		}
-		.temperature-panel {
-			padding: 4px 12px 8px;
-		}
-		.temperature-control input[type='number'] {
-			width: 108px;
-			font-size: 16px;
-		}
-		.phase-counts {
-			gap: 4px 12px;
 			font-size: 11px;
 		}
 	}

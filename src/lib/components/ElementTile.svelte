@@ -1,9 +1,14 @@
 <script lang="ts">
 	import { type Element } from '#lib/data/elements.js';
 	import ElementButton from './ElementButton.svelte';
-	import { getElementDisplay, type ElementDisplay } from '#lib/element-display.js';
+	import {
+		compactMeasurement,
+		getElementDisplay,
+		type ElementDisplay
+	} from '#lib/element-display.js';
 	let {
 		element,
+		tabindex,
 		selected = false,
 		dimmed = false,
 		display = 'families',
@@ -14,6 +19,7 @@
 		onleave
 	}: {
 		element: Element;
+		tabindex: number;
 		selected?: boolean;
 		dimmed?: boolean;
 		display?: ElementDisplay;
@@ -28,7 +34,9 @@
 	let metric = $derived(
 		display === 'families'
 			? `Atomic mass ${element.atomicMass}`
-			: `${presentation.label}: ${bottom}${presentation.unit ? ` ${presentation.unit}` : ''}`
+			: display === 'phase'
+				? `State: ${bottom}`
+				: `${presentation.label}: ${bottom}${presentation.unit ? ` ${presentation.unit}` : ''}`
 	);
 </script>
 
@@ -39,7 +47,9 @@
 	unknown={presentation.unknown}
 	color={presentation.color}
 	background={presentation.background}
-	value={bottom}
+	value={display === 'families' || display === 'phase' ? bottom : compactMeasurement(bottom)}
+	{tabindex}
+	aria-describedby={display === 'phase' ? 'phase-description' : undefined}
 	aria-label={`${element.number}. ${element.name}, ${element.symbol}. ${metric}. ${selected ? 'View element details' : 'Lock element preview'}${onadd ? '. Right-click or Shift+Enter to add to molar mass' : ''}`}
 	aria-pressed={selected}
 	aria-keyshortcuts={onadd ? 'Shift+Enter' : undefined}

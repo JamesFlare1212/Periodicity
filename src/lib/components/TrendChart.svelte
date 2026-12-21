@@ -13,15 +13,18 @@
 		active?: number | null;
 		items?: Element[];
 		compact?: boolean;
+		onselect?: (number: number) => void;
 	}
 
 	let {
 		trend = 'ionizationEnergy',
 		active = null,
 		items = elements,
+		onselect,
 		compact = false
 	}: Props = $props();
 	let clientWidth = $state(0);
+	let hoveredNumber = $state<number | null>(null);
 	let selectedNumber = $state<number | null>(null);
 	// Search results may be relevance-ranked; geometry and keyboard order may not be.
 	let chartItems = $derived([...items].sort((a, b) => a.number - b.number));
@@ -35,7 +38,9 @@
 	let firstNumber = $derived(chartItems[0]?.number ?? 1);
 	let lastNumber = $derived(chartItems.at(-1)?.number ?? 118);
 	let selectedElement = $derived(
-		chartItems.find((item) => item.number === (selectedNumber ?? active)) ?? chartItems[0] ?? null
+		chartItems.find((item) => item.number === (hoveredNumber ?? selectedNumber ?? active)) ??
+			chartItems[0] ??
+			null
 	);
 	let selectedValue = $derived(selectedElement ? getTrendValue(selectedElement, trend) : null);
 	let values = $derived(
@@ -75,10 +80,13 @@
 	$effect(() => {
 		active;
 		trend;
+		hoveredNumber = null;
 		selectedNumber = null;
 	});
 
 	$effect(() => {
+		if (hoveredNumber !== null && !chartItems.some((item) => item.number === hoveredNumber))
+			hoveredNumber = null;
 		if (selectedNumber !== null && !chartItems.some((item) => item.number === selectedNumber))
 			selectedNumber = null;
 	});
@@ -109,7 +117,9 @@
 	}
 
 	function select(number: number) {
-		selectedNumber = number;
+		hoveredNumber = null;
+		if (onselect) onselect(number);
+		else selectedNumber = number;
 	}
 
 	function selectFromPointer(event: PointerEvent | MouseEvent) {
@@ -127,7 +137,9 @@
 					: best,
 			chartItems[0]
 		);
-		if (nearest) select(nearest.number);
+		if (!nearest) return;
+		if (event.type === 'click') select(nearest.number);
+		else hoveredNumber = nearest.number;
 	}
 
 	function handlePointer(event: PointerEvent) {
@@ -240,6 +252,8 @@
 				aria-valuenow={selectedElement.number}
 				aria-valuetext={`${selectedElement.name}, atomic number ${selectedElement.number}: ${formatTrendValue(selectedElement, trend)} ${selectedValue === null ? '' : definition.unit}`}
 				onpointermove={handlePointer}
+				onpointerleave={() => (hoveredNumber = null)}
+				onpointercancel={() => (hoveredNumber = null)}
 				onclick={selectFromPointer}
 				onkeydown={handleKey}
 			/>

@@ -21,11 +21,11 @@ Space Grotesk carries the chemical symbols, titles, and wordmark. DM Sans carrie
 
 ## Layout
 
-Desktop keeps all 18 groups visible. Selection occupies the table's natural empty space, rather than displacing its scientific geometry. The “Color by” selector occupies the toolbar's left side. Temperature controls and state counts appear only when physical-state coloring is selected. On desktop, the borderless temperature panel sits on the right and retains its space when hidden, so changing coloring modes does not move the selector or table. Hidden controls are inert and excluded from accessibility navigation. At widths up to 1000px, the temperature panel follows the toolbar and collapses entirely when inactive. At widths up to 600px, the color selector occupies a full row, followed by the mass action and layout toggle together. Element previews size to their content; only the scrollable quick mass calculation reserves a bounded height. Category filters sit beneath the table. Every page has the same top navigation.
+Desktop keeps all 18 groups visible. Selection occupies the table's natural empty space, rather than displacing its scientific geometry. Search sits alongside the heading. The “Color by” selector occupies the toolbar's left side. Temperature controls and state counts appear only when physical-state coloring is selected. On desktop, the borderless temperature panel sits on the right and retains its space when hidden, so changing coloring modes does not move the selector or table. Hidden controls are inert and excluded from accessibility navigation. At widths up to 1000px, the temperature panel follows the toolbar and collapses entirely when inactive. In the narrow layout, search and the layout toggle share a row. Color and family filters sit side by side below them. The grid opens with no preview. Selection, keyboard preview or quick calculation opens a scrollable bottom panel with an upper bound of half the viewport height. Keep the focused tile visible above the panel. Category filters sit beneath the table. Every page has the same top navigation.
 
 ```text
 wordmark           Explore / Trends / Compare        Calculator / Theme
-The periodic table.                       brief context
+The periodic table.                     element search
 display                  physical-state temperature / counts
 group labels 1 ......................................... 18
 H             element preview in natural gap             He
@@ -41,8 +41,10 @@ Mobile defaults to a readable element grid. An explicit Table control exposes th
 ## Interaction principles
 
 - A visible click or keyboard action selects an element; focus previews it without requiring hover.
-- A locked element takes precedence over temporary previews. Without a lock, pointer preview takes precedence over keyboard context, then the default carbon preview. Leaving a pointer target restores the keyboard context; moving focus to preview actions must not change the element being acted on.
-- URLs encode useful filters, trends, comparisons, and formulas for sharing and browser history.
+- A locked element takes precedence over temporary previews. Without a lock, pointer preview takes precedence over keyboard context, then carbon or the first matching element. Escape dismisses a dialog, a mass calculation or a lock in that order, one at a time. Leaving a pointer target restores the keyboard context; moving focus to preview actions must not change the element being acted on.
+- The element tiles share one Tab stop. Arrow keys move within the visible layout.
+- URLs encode useful filters, confirmed chart choices, comparisons, and formulas. Pointer previews stay local.
+- Heatmaps label the scale and unit. Missing values have a dashed outline and hatch pattern. Small densities may use scientific notation in tiles. Preserve the full readout in the preview.
 - Unknown properties remain unknown. Zero is a valid measurement.
 - Temperature states are educational approximations at ordinary pressure, with missing data and exceptions explicitly acknowledged.
 - Focus rings, native form controls, 44px controls, reduced motion, clear empty states, real source links, and both appearances are mandatory. If resize hides a focused tile, move focus to the nearest visible element without stealing focus from controls outside the table.

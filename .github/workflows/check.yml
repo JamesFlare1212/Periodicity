@@ -2,6 +2,9 @@ name: Check
 on:
   push:
   pull_request:
+  schedule:
+    - cron: '25 5 * * 1'
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -20,3 +23,7 @@ jobs:
       - run: bun run build
       - run: bunx playwright install --with-deps chromium
       - run: bun run test:e2e
+      - if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          bunx playwright install --with-deps firefox webkit
+          PERIODICITY_TEST_BROWSERS=firefox,webkit bun run test:e2e

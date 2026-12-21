@@ -2,6 +2,11 @@ import { describe, expect, test } from 'bun:test';
 import { availableTrends, categories, trendDefinitions } from './data/metadata.js';
 import {
 	VIEW_DEFAULTS,
+	calculatorUrl,
+	compareUrl,
+	configurationUrl,
+	exploreUrl,
+	trendsUrl,
 	needsInitialView,
 	readCalculatorView,
 	readCompareView,
@@ -83,7 +88,8 @@ describe('route state shared with first paint', () => {
 		expect(readTrendsView(parameters('property=density&view=table&period=7'))).toEqual({
 			property: 'density',
 			view: 'table',
-			period: '7'
+			period: '7',
+			element: null
 		});
 	});
 
@@ -112,5 +118,36 @@ describe('route state shared with first paint', () => {
 		readExploreView(parameters()).families.push('actinide');
 		expect(VIEW_DEFAULTS.compare.elements).toEqual([6, 14]);
 		expect(VIEW_DEFAULTS.explore.families).toEqual([]);
+	});
+});
+
+describe('route serialization', () => {
+	const base = new URL(
+		'https://periodicity.example/?keep=yes&element=1&family=halogen&family=nonmetal#main'
+	);
+	test('explore writes one snapshot including fractional temperatures and omits defaults', () => {
+		const view = readExploreView(
+			parameters('display=phase&temperature=302.8&element=31&family=post-transition-metal')
+		);
+		const saved = exploreUrl(base, view);
+		expect(readExploreView(saved.searchParams)).toEqual(view);
+		expect(saved.hash).toBe('#main');
+		expect(exploreUrl(saved, VIEW_DEFAULTS.explore).search).toBe('?keep=yes');
+		expect(base.searchParams.getAll('family')).toEqual(['halogen', 'nonmetal']);
+	});
+	test('only confirmed chart selections are shareable', () => {
+		const view = readTrendsView(parameters('property=density&element=79&period=6'));
+		expect(view.element).toBe(79);
+		expect(readTrendsView(trendsUrl(base, view).searchParams)).toEqual(view);
+		expect(trendsUrl(base, { ...view, view: 'table' }).searchParams.has('element')).toBe(false);
+		for (const value of ['999', '0', '2.5', 'invalid'])
+			expect(readTrendsView(parameters('element=' + value)).element).toBeNull();
+	});
+	test('comparison, calculator and configuration keep their explicit empty and default values', () => {
+		expect(readCompareView(compareUrl(base, []).searchParams).elements).toEqual([]);
+		expect(readCalculatorView(calculatorUrl(base, 'CuSO4·5H2O').searchParams).formula).toBe(
+			'CuSO4·5H2O'
+		);
+		expect(configurationUrl(base, 'full').searchParams.get('configuration')).toBe('full');
 	});
 });

@@ -5,6 +5,8 @@
 	import { onDestroy, tick } from 'svelte';
 	import ElectronConfiguration from '#lib/components/ElectronConfiguration.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import ElementSearch from '#lib/components/ElementSearch.svelte';
+	import { getComparison } from '#lib/ui/comparison.js';
 	import PeriodicTablePicker from '#lib/components/PeriodicTablePicker.svelte';
 	import {
 		getDifferingOrbitals,
@@ -13,8 +15,10 @@
 	} from '#lib/chemistry/electron-configuration.js';
 	import { getCategoryLabel, getElement, type Element } from '#lib/data/elements.js';
 	import { formatNumber } from '#lib/format.js';
-	import { readCompareView } from '#lib/view-state.js';
+	import { compareUrl, readCompareView } from '#lib/view-state.js';
 	import { createViewLinkWriter } from '#lib/ui/view-link.js';
+
+	const comparison = getComparison();
 
 	let pending = $state(false);
 	let notice = $state('');
@@ -28,7 +32,7 @@
 
 	const effectiveUrl = $derived(page.shallow?.url ?? page.url);
 	$effect(() => {
-		effectiveUrl;
+		comparison.numbers = selected.map((element) => element.number);
 		notice = '';
 	});
 	const selected = $derived(
@@ -73,7 +77,7 @@
 				{ label: 'Element family', value: (element) => getCategoryLabel(element.category) },
 				{ label: 'Period', value: (element) => String(element.period) },
 				{ label: 'Group', value: (element) => numeric(element.group) },
-				{ label: 'State at room temperature', value: (element) => element.phase || 'Not available' }
+				{ label: 'Recorded standard state', value: (element) => element.phase || 'Not available' }
 			]
 		},
 		{
@@ -122,8 +126,10 @@
 		if (pending) return null;
 		pending = true;
 		try {
-			const url = new URL(effectiveUrl.href);
-			url.searchParams.set('elements', next.map((element) => element.number).join(','));
+			const url = compareUrl(
+				effectiveUrl,
+				next.map((element) => element.number)
+			);
 			if (!(await writeSelection(url))) return null;
 			notice = message;
 			return url;
@@ -132,15 +138,18 @@
 		}
 	}
 
+	function selectionCount(count: number) {
+		return `${count} ${count === 1 ? 'element' : 'elements'} selected.`;
+	}
 	function toggleElement(element: Element) {
 		if (pending) return;
 		if (selected.some((chosen) => chosen.number === element.number)) {
 			const next = selected.filter((chosen) => chosen.number !== element.number);
-			void setSelection(next, `Removed ${element.name}. ${next.length} elements selected.`);
+			void setSelection(next, `Removed ${element.name}. ${selectionCount(next.length)}`);
 		} else if (selected.length < 4) {
 			void setSelection(
 				[...selected, element],
-				`Added ${element.name}. ${selected.length + 1} elements selected.`
+				`Added ${element.name}. ${selectionCount(selected.length + 1)}`
 			);
 		} else {
 			notice = 'Four elements selected. Remove an element to choose another.';
@@ -152,7 +161,7 @@
 		const next = selected.filter((chosen) => chosen.number !== element.number);
 		const applied = await setSelection(
 			next,
-			`Removed ${element.name}. ${next.length} elements selected.`
+			`Removed ${element.name}. ${selectionCount(next.length)}`
 		);
 		if (!applied) return;
 		await tick();
@@ -170,6 +179,13 @@
 		if (effectiveUrl.href === applied.href) picker?.focusElement(1);
 	}
 
+	function addSearchMatch(element: Element) {
+		if (selected.some((item) => item.number === element.number)) {
+			notice = element.name + ' is already selected.';
+			return;
+		}
+		toggleElement(element);
+	}
 	function preset(identifiers: number[]) {
 		const next = identifiers.map((identifier) => getElement(identifier)!).filter(Boolean);
 		void setSelection(next, `Comparing ${next.map((element) => element.name).join(', ')}.`);
@@ -188,15 +204,18 @@
 	<header class="page-intro">
 		<div>
 			<h1 class="page-heading">Compare elements</h1>
-			<p class="page-description">
-				Pick up to four elements from the periodic table to compare their properties.
-			</p>
+			<p class="page-description">Compare up to four elements side by side.</p>
 		</div>
 	</header>
 
 	<section class="selection-panel panel" aria-labelledby="selection-heading">
 		<div class="selection-heading">
-			<h2 id="selection-heading">Select elements</h2>
+			<h2 id="selection-heading" class="sr-only">Select elements</h2>
+			<ElementSearch
+				onchoose={addSearchMatch}
+				disabled={selected.length >= 4}
+				label="Add an element to comparison"
+			/>
 			<div class="selection-actions">
 				<span class="selection-count">{selected.length} of 4 selected</span>
 				<button
@@ -208,30 +227,37 @@
 			</div>
 		</div>
 
-		<div class="selected-elements" aria-label="Selected elements">
-			{#if selected.length > 0}
-				{#each selected as element (element.number)}
-					<button
-						type="button"
-						class="selected-element"
-						style={`--element-color: var(--category-${element.category}); --element-bg: var(--category-${element.category}-bg)`}
-						aria-label={`Remove ${element.name} from comparison`}
-						onclick={() => removeElement(element)}
-						disabled={pending}
-					>
-						<strong>{element.symbol}</strong>
-						<span>{element.name}</span>
-						<Icon name="close" size={14} />
-					</button>
-				{/each}
-			{:else}
-				<p class="empty-selection">Click an element below to start your comparison.</p>
+		<div class="selection-tray">
+			<div class="selected-elements" aria-label="Selected elements">
+				{#if selected.length > 0}
+					{#each selected as element (element.number)}
+						<button
+							type="button"
+							class="selected-element"
+							style={`--element-color: var(--category-${element.category}); --element-bg: var(--category-${element.category}-bg)`}
+							aria-label={`Remove ${element.name} from comparison`}
+							onclick={() => removeElement(element)}
+							disabled={pending}
+						>
+							<strong>{element.symbol}</strong>
+							<span class="selected-name">{element.name}</span>
+							<Icon name="close" size={14} />
+						</button>
+					{/each}
+				{:else}
+					<p class="empty-selection">Search or select an element below.</p>
+				{/if}
+			</div>
+			{#if selected.length}
+				<a class="jump" href="#properties-heading"
+					>View comparison · {selected.length}/4<Icon name="chevron-down" size={15} /></a
+				>
 			{/if}
 		</div>
 		<p class="selection-instructions text-muted" id="selection-instructions">
 			{selected.length >= 4
-				? 'Four elements selected. Click a selected element again to remove it.'
-				: 'Click an element to select it. Click it again to remove it.'}
+				? 'Remove an element to choose another.'
+				: 'Select an element again to remove it.'}
 		</p>
 
 		<PeriodicTablePicker
@@ -389,6 +415,9 @@
 	.clear-selection:hover:not(:disabled) {
 		background: var(--surface-raised);
 		color: var(--text);
+	}
+	.jump {
+		display: none;
 	}
 	.selected-elements {
 		display: flex;
@@ -696,18 +725,56 @@
 			font-size: 12px;
 		}
 	}
-	@media (max-width: 440px) {
+	@media (max-width: 1000px) {
+		.selection-tray {
+			position: sticky;
+			top: 0;
+			z-index: 3;
+			background: var(--surface);
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			flex-wrap: wrap;
+			gap: 2px 8px;
+			border-bottom: 1px solid var(--border);
+			padding: 6px 0;
+		}
+		.jump {
+			display: flex;
+			align-items: center;
+			gap: 4px;
+			min-height: 44px;
+			color: var(--accent);
+			font-size: 13px;
+		}
+		.selected-element {
+			padding: 6px 9px;
+			gap: 4px;
+		}
+		.selected-element strong {
+			font-size: 17px;
+		}
+		.selected-elements {
+			gap: 5px;
+		}
+		.selected-name {
+			display: none;
+		}
+		.selection-panel :global(.element-tile) {
+			scroll-margin-top: 30px;
+		}
+	}
+	@media (max-width: 600px) {
 		.selection-heading {
 			flex-direction: column;
 			align-items: stretch;
-			gap: 8px;
-		}
-		.selection-heading h2 {
-			font-size: 18px;
+			gap: 6px;
 		}
 		.selection-actions {
 			justify-content: space-between;
 		}
+	}
+	@media (max-width: 440px) {
 		.selection-count {
 			font-size: 12px;
 		}

@@ -1,3 +1,4 @@
+import masses from './masses.generated.json';
 import { describe, expect, test } from 'bun:test';
 import records from './element-records.json';
 import { normalizeElementRecords, serializeElements } from './normalize-elements.js';
@@ -212,4 +213,16 @@ describe('trend data', () => {
 			}
 		}
 	});
+});
+
+test('the calculator includes every element and only the fields needed for composition', () => {
+	expect(masses).toEqual(
+		elements.map(({ number, name, symbol, category, atomicMass }) => ({
+			number,
+			name,
+			symbol,
+			category,
+			atomicMass
+		}))
+	);
 });
