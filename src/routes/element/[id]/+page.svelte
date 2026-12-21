@@ -1,22 +1,32 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
-	import { getComparison } from '#lib/ui/comparison.js';
-	import Atom from '#lib/components/Atom.svelte';
-	import ElectronConfigurationViewer from '#lib/components/ElectronConfigurationViewer.svelte';
+	import { getComparison } from '#lib/app/comparison.js';
+	import Atom from '#lib/components/configuration/Atom.svelte';
+	import ElectronConfigurationViewer from '#lib/components/configuration/ElectronConfigurationViewer.svelte';
 	import { type ConfigurationView } from '#lib/chemistry/electron-configuration.js';
 	import { page } from '$app/state';
 	import { browser } from '$app/env';
 	import { goto } from '$app/navigation';
-	import Icon from '#lib/components/Icon.svelte';
-	import TrendChart from '#lib/components/TrendChart.svelte';
-	import { categoryById, getElement, availableTrends, type TrendId } from '#lib/data/elements.js';
+	import Icon from '#lib/components/shared/Icon.svelte';
+	import TrendChart from '#lib/components/trends/TrendChart.svelte';
+	import {
+		categoryById,
+		getElement,
+		availableTrends,
+		type Element,
+		type TrendId
+	} from '#lib/data/elements.js';
 	import type { PageData } from './$types';
-	import { phaseReading } from '#lib/element-display.js';
-	import { formatNumber } from '#lib/format.js';
-	import { configurationUrl, VIEW_DEFAULTS, readElementView } from '#lib/view-state.js';
-	import { createViewLinkWriter } from '#lib/ui/view-link.js';
+	import { phaseReading } from '#lib/components/table/element-display.js';
+	import { formatNumber } from '#lib/data/format.js';
+	import { configurationUrl, VIEW_DEFAULTS, readElementView } from '#lib/app/view-state.js';
+	import { createViewLinkWriter } from '#lib/app/view-link.js';
 
 	const comparison = getComparison();
+	const sectionTitle = 'text-[21px] tracking-[-0.5px]';
+	const physicalCell =
+		'min-w-0 border-border max-sm:odd:pr-3.5 max-sm:even:border-l max-sm:even:pl-4 sm:px-5 sm:border-l sm:first:border-l-0 sm:first:pl-0 sm:last:pr-0 sm:max-[1181px]:nth-3:pr-0 sm:max-[1181px]:nth-4:border-l-0 sm:max-[1181px]:nth-4:pl-0';
+	const note = 'mt-1.5 text-sm leading-[1.7] tabular-nums wrap-anywhere';
 	let linkNotice = $state('');
 	const writeViewLink = createViewLinkWriter(
 		(url) => goto(url, { shallow: true, replace: true, reset: false }),
@@ -76,51 +86,135 @@
 	/>
 </svelte:head>
 
+{#snippet measurement(
+	label: string,
+	value: number | string | null,
+	unit?: string,
+	showUnit = value !== null
+)}
+	<dt class="text-xs leading-normal text-muted">{label}</dt>
+	<dd
+		class={[
+			'mt-[9px] leading-[1.4] wrap-anywhere tabular-nums',
+			typeof value === 'string' ? 'pt-[3px] text-base' : 'font-display'
+		]}
+	>
+		{typeof value === 'string' ? value : number(value)}
+		{#if unit && showUnit}
+			<small class="mt-0.5 block font-sans text-2xs text-muted">{unit}</small>
+		{/if}
+	</dd>
+{/snippet}
+
+{#snippet neighbor(item: Element | undefined, direction: 'Previous' | 'Next')}
+	{#if item}
+		{@const forward = direction === 'Next'}
+		<a
+			href={neighborHref(item.number)}
+			class={[
+				'flex min-w-0 items-center gap-[15px] rounded-lg border border-border px-4.5 py-3.5 transition-colors hover:border-muted hover:bg-surface motion-reduce:transition-none max-sm:gap-2 max-sm:p-3',
+				forward && 'flex-row-reverse text-right'
+			]}
+		>
+			<Icon class="max-sm:hidden" name={forward ? 'arrow-right' : 'arrow-left'} size={20} />
+			<span
+				class="font-display text-3xl text-(--element-color) max-sm:text-2xl sm:min-w-[43px]"
+				style:--element-color={categoryById[item.category].color}>{item.symbol}</span
+			>
+			<span>
+				<small class="mb-[3px] block text-2xs text-muted max-sm:text-[10px]"
+					>{direction} element</small
+				>
+				<strong class="block text-[15px] font-medium wrap-anywhere max-sm:text-xs"
+					>{item.name}</strong
+				>
+			</span>
+			<span
+				class={['font-display text-2xl text-muted max-sm:hidden', forward ? 'mr-auto' : 'ml-auto']}
+				>{item.number}</span
+			>
+		</a>
+	{:else}
+		<div></div>
+	{/if}
+{/snippet}
+
 <div
-	class="page-shell element-page"
-	style={`--element-color: var(--category-${element.category}); --element-bg: var(--category-${element.category}-bg)`}
+	class="page-shell"
+	style:--element-color={category.color}
+	style:--element-bg={category.background}
 >
 	<p class="text-muted" role="status" hidden={!linkNotice}>{linkNotice}</p>
-	<div class="element-toolbar">
-		<a class="back-link" href="/"><Icon name="arrow-left" size={18} /> Periodic table</a>
-		<div class="position-label">
-			<span>Period {element.period}</span><span
+	<div class="mb-8 flex items-center justify-between gap-5 max-sm:mb-[21px] max-sm:gap-2.5">
+		<a
+			class="inline-flex min-h-11 items-center gap-2 rounded-sm text-sm text-muted hover:text-ink"
+			href="/"><Icon name="arrow-left" size={18} /> Periodic table</a
+		>
+		<div class="flex gap-5 text-label text-muted max-sm:gap-2.5 max-sm:text-2xs">
+			<span>Period {element.period}</span><span class="border-l border-border pl-5 max-sm:pl-2.5"
 				>{element.group ? `Group ${element.group}` : (category?.label ?? 'f-block element')}</span
 			>
 		</div>
 	</div>
 
-	<section class="element-hero" aria-labelledby="element-title">
-		<div class="specimen">
-			<div class="specimen-top">
+	<section
+		class="grid grid-cols-[215px_minmax(0,1fr)_320px] items-center gap-9 pb-9.5 max-[1181px]:grid-cols-[190px_minmax(0,1fr)_250px] max-[1181px]:gap-6 max-[921px]:grid-cols-[180px_minmax(0,1fr)] max-[921px]:items-start max-sm:grid-cols-[112px_minmax(0,1fr)] max-sm:gap-[17px] max-sm:pb-7"
+		aria-labelledby="element-title"
+	>
+		<div
+			class="flex min-h-[267px] flex-col rounded-xl border border-(--element-color) bg-(--element-bg) px-5 py-[19px] text-(--element-color) max-[1181px]:min-h-[245px] max-sm:row-start-1 max-sm:row-end-3 max-sm:min-h-44 max-sm:rounded-[9px] max-sm:p-3"
+		>
+			<div
+				class="specimen-top flex items-center justify-between text-lg tabular-nums max-sm:text-label"
+			>
 				<span>{element.number}</span>
-				<span>Standard state<br /><strong>{text(element.phase)}</strong></span>
+				<span class="text-right font-sans text-xs leading-[1.35] max-sm:text-[9px]"
+					>Standard state<br /><strong>{text(element.phase)}</strong></span
+				>
 			</div>
-			<span class="element-symbol">{element.symbol}</span>
-			<span class="specimen-mass">{number(element.atomicMass)}</span>
-			<span class="specimen-mass-label">Atomic mass · u</span>
+			<span
+				class="my-auto block font-display text-[100px] leading-[1.2] font-medium tracking-[-6px] max-[1181px]:text-[88px] max-sm:text-[64px] max-sm:tracking-[-4px]"
+				>{element.symbol}</span
+			>
+			<span class="font-display text-[23px] font-medium tabular-nums max-sm:text-base"
+				>{number(element.atomicMass)}</span
+			>
+			<span class="mt-[3px] text-2xs max-sm:text-[9px]">Atomic mass · u</span>
 		</div>
 
-		<div class="element-story">
-			<span class="category-label"
-				><span class="category-dot"></span>{category?.label ?? text(element.category)}</span
+		<div class="max-sm:contents">
+			<span
+				class="inline-flex items-center gap-2 text-label text-(--element-color) max-sm:gap-1.5 max-sm:self-end max-sm:text-2xs"
+				><span class="h-1.5 w-1.5 rounded-full bg-current"></span>{category?.label ??
+					text(element.category)}</span
 			>
-			<h1 id="element-title">{element.name}</h1>
-			<p class="element-summary">
+			<h1
+				class="mt-3 mb-4.5 font-display text-[clamp(40px,4.5vw,60px)] leading-[1.13] font-medium tracking-[-2px] wrap-anywhere max-sm:col-start-2 max-sm:row-start-2 max-sm:mt-[9px] max-sm:mb-3.5 max-sm:self-start max-sm:text-[35px] max-sm:tracking-[-1.2px]"
+				id="element-title"
+			>
+				{element.name}
+			</h1>
+			<p
+				class="max-w-[64ch] text-[15px] leading-[1.8] text-muted max-sm:col-span-full max-sm:text-sm max-sm:leading-[1.7]"
+			>
 				{element.summary ||
 					`Explore the atomic structure and physical properties of ${element.name}.`}
 			</p>
 			{#if element.phase === 'unknown' && estimate.value !== 'unknown'}
-				<div class="standard-state">
+				<div class="standard-state col-span-full mt-3 text-label text-muted max-sm:m-0">
 					{estimate.label} · {text(estimate.value)}. The reference has no recorded standard state.
 				</div>
 			{/if}
-			<div class="discovery-line">
+			<div
+				class="mt-[21px] flex flex-wrap gap-1.5 text-xs leading-[1.7] text-muted max-sm:col-span-full max-sm:-mt-1"
+			>
 				<span>Discovery</span>
-				<strong>{text(element.yearDiscovered)}</strong>
-				{#if element.discoveredBy}<span class="discoverer">({element.discoveredBy})</span>{/if}
+				<strong class="font-medium text-ink">{text(element.yearDiscovered)}</strong>
+				{#if element.discoveredBy}<span>({element.discoveredBy})</span>{/if}
 			</div>
-			<div class="compare-action">
+			<div
+				class="compare-action col-span-full mt-4 flex flex-wrap items-center gap-2.5 text-label max-sm:m-0"
+			>
 				<a class="button" href={`/compare/?elements=${comparisonIds.join(',')}`}>
 					<Icon name="compare" size={16} />{canAdd
 						? `Add ${element.symbol} to comparison`
@@ -131,708 +225,138 @@
 					>{/if}
 			</div>
 		</div>
-		<div class="atom-preview"><Atom {element} /></div>
+		<div
+			class="atom-preview w-full max-w-80 justify-self-center max-[921px]:col-span-full max-[921px]:-mt-1 max-[921px]:max-w-70 max-sm:mt-0 max-sm:max-w-65"
+		>
+			<Atom {element} />
+		</div>
 	</section>
 
-	<section class="physical-section" aria-labelledby="physical-heading">
-		<div class="section-heading">
-			<h2 id="physical-heading">Physical properties</h2>
-			<p>Values for the element in its standard state.</p>
+	<section
+		class="border-y border-border px-0 pt-[29px] pb-8 max-sm:px-0 max-sm:py-6"
+		aria-labelledby="physical-heading"
+	>
+		<div
+			class="mb-6.5 flex items-center justify-between gap-6 max-[921px]:flex-col max-[921px]:items-start max-[921px]:gap-2"
+		>
+			<h2 class={sectionTitle} id="physical-heading">Physical properties</h2>
+			<p class="text-label text-muted">Values for the element in its standard state.</p>
 		</div>
-		<dl class="physical-properties">
-			<div>
-				<dt>Density</dt>
-				<dd>
-					{number(element.density)}{#if element.density !== null}<small>g/cm³</small>{/if}
-				</dd>
+		<dl
+			class="physical-properties grid grid-cols-6 text-[22px] max-[1181px]:grid-cols-3 max-[1181px]:gap-y-7 max-sm:grid-cols-2 max-sm:gap-y-[23px]"
+		>
+			<div class={physicalCell}>{@render measurement('Density', element.density, 'g/cm³')}</div>
+			<div class={physicalCell}>
+				{@render measurement('Melting point', element.meltingPoint, 'K')}
 			</div>
-			<div>
-				<dt>Melting point</dt>
-				<dd>
-					{number(element.meltingPoint)}{#if element.meltingPoint !== null}<small>K</small>{/if}
-				</dd>
+			<div class={physicalCell}>
+				{@render measurement('Boiling point', element.boilingPoint, 'K')}
 			</div>
-			<div>
-				<dt>Boiling point</dt>
-				<dd>
-					{number(element.boilingPoint)}{#if element.boilingPoint !== null}<small>K</small>{/if}
-				</dd>
+			<div class={physicalCell}>
+				{@render measurement('Atomic radius', element.atomicRadius, 'pm')}
 			</div>
-			<div>
-				<dt>Atomic radius</dt>
-				<dd>
-					{number(element.atomicRadius)}{#if element.atomicRadius !== null}<small>pm</small>{/if}
-				</dd>
+			<div class={physicalCell}>
+				{@render measurement('Bonding type', text(element.bondingType))}
 			</div>
-			<div>
-				<dt>Bonding type</dt>
-				<dd class="text-value">{text(element.bondingType)}</dd>
-			</div>
-			<div>
-				<dt>Molar heat</dt>
-				<dd>
-					{number(element.molarHeat)}{#if element.molarHeat !== null}<small>J/(mol·K)</small>{/if}
-				</dd>
+			<div class={physicalCell}>
+				{@render measurement('Molar heat', element.molarHeat, 'J/(mol·K)')}
 			</div>
 		</dl>
 	</section>
 
-	<div class="detail-columns">
-		<section class="panel electron-panel" aria-labelledby="electronic-heading">
-			<h2 id="electronic-heading">Inside the atom</h2>
-			<p class="panel-description">Electron arrangement and the energy behind its behavior.</p>
+	<div
+		class="my-8 grid grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)] gap-6 max-[921px]:grid-cols-1 max-sm:my-[25px] max-sm:gap-5"
+	>
+		<section class="panel min-w-0 p-7 max-sm:p-[21px]" aria-labelledby="electronic-heading">
+			<h2 class={sectionTitle} id="electronic-heading">Inside the atom</h2>
+			<p class="mt-[9px] mb-6 text-label leading-[1.7] text-muted">
+				Electron arrangement and the energy behind its behavior.
+			</p>
 			<ElectronConfigurationViewer
 				{element}
 				view={configurationView}
 				onviewchange={changeConfigurationView}
 			/>
-			<dl class="electronic-properties">
+			<dl
+				class="mt-6.5 grid grid-cols-2 gap-x-5 gap-y-6 text-2xl max-sm:gap-x-4 max-sm:gap-y-[23px] max-sm:text-[21px]"
+			>
 				<div>
-					<dt>Electronegativity</dt>
-					<dd>{number(element.electronegativity)}<small>Pauling scale</small></dd>
+					{@render measurement(
+						'Electronegativity',
+						element.electronegativity,
+						'Pauling scale',
+						true
+					)}
 				</div>
 				<div>
-					<dt>First ionization energy</dt>
-					<dd>
-						{number(element.ionizationEnergy)}{#if element.ionizationEnergy !== null}<small
-								>kJ/mol</small
-							>{/if}
-					</dd>
+					{@render measurement('First ionization energy', element.ionizationEnergy, 'kJ/mol')}
 				</div>
-				<div>
-					<dt>Electron affinity</dt>
-					<dd>
-						{number(element.electronAffinity)}{#if element.electronAffinity !== null}<small
-								>kJ/mol</small
-							>{/if}
-					</dd>
-				</div>
-				<div>
-					<dt>Van der Waals radius</dt>
-					<dd>
-						{number(element.vanDerWaalsRadius)}{#if element.vanDerWaalsRadius !== null}<small
-								>pm</small
-							>{/if}
-					</dd>
-				</div>
+				<div>{@render measurement('Electron affinity', element.electronAffinity, 'kJ/mol')}</div>
+				<div>{@render measurement('Van der Waals radius', element.vanDerWaalsRadius, 'pm')}</div>
 			</dl>
 		</section>
 
-		<section class="panel element-trends" aria-labelledby="trends-heading">
-			<div class="trend-heading">
-				<h2 id="trends-heading">Across the table</h2>
+		<section class="panel min-w-0 p-7 max-sm:p-[21px]" aria-labelledby="trends-heading">
+			<div class="mb-4.5 flex items-center justify-between gap-4">
+				<h2 class={sectionTitle} id="trends-heading">Across the table</h2>
 				<a
-					class="chart-link"
+					class="-my-2.5 -mr-2.5 grid min-h-11 min-w-11 place-items-center rounded-md text-muted hover:bg-raised hover:text-ink"
 					href={`/trends/?property=${selectedTrend}&element=${element.number}`}
 					aria-label="Explore all periodic trends"><Icon name="external" size={18} /></a
 				>
 			</div>
-			<label class="trend-label" for="detail-trend">Compare a property</label>
-			<select id="detail-trend" bind:value={selectedTrend}>
+			<label class="mb-[7px] block text-xs text-muted" for="detail-trend">Compare a property</label>
+			<select
+				class="mb-3.5 w-full rounded-[7px] bg-raised text-sm"
+				id="detail-trend"
+				bind:value={selectedTrend}
+			>
 				{#each availableTrends as trend}<option value={trend.id}>{trend.label}</option>{/each}
 			</select>
 			<TrendChart trend={selectedTrend} active={element.number} compact />
 		</section>
 	</div>
 
-	<section class="element-notes" aria-labelledby="notes-heading">
-		<h2 id="notes-heading">About {element.name.toLowerCase()}</h2>
-		<dl>
+	<section class="px-0 pt-0 pb-8" aria-labelledby="notes-heading">
+		<h2 class={sectionTitle} id="notes-heading">About {element.name.toLowerCase()}</h2>
+		<dl
+			class="mt-[23px] mb-5.5 grid grid-cols-[1.2fr_1fr_0.8fr] gap-6 max-sm:grid-cols-1 max-sm:gap-4.5"
+		>
 			<div>
-				<dt>Appearance</dt>
-				<dd>{text(element.appearance)}</dd>
+				<dt class="text-xs leading-normal text-muted">Appearance</dt>
+				<dd class={note}>{text(element.appearance)}</dd>
 			</div>
 			<div>
-				<dt>Discovery</dt>
-				<dd>
+				<dt class="text-xs leading-normal text-muted">Discovery</dt>
+				<dd class={note}>
 					{element.yearDiscovered
 						? `${element.yearDiscovered}${element.discoveredBy ? ` (${element.discoveredBy})` : ''}`
 						: text(element.discoveredBy)}
 				</dd>
 			</div>
 			<div>
-				<dt>Data source</dt>
-				<dd>
-					{#if element.source}<a href={element.source} target="_blank" rel="noreferrer"
-							>Read the reference <Icon name="external" size={15} /></a
+				<dt class="text-xs leading-normal text-muted">Data source</dt>
+				<dd class={note}>
+					{#if element.source}<a
+							class="inline-flex min-h-8 items-center gap-[7px] text-accent hover:underline"
+							href={element.source}
+							target="_blank"
+							rel="noreferrer">Read the reference <Icon name="external" size={15} /></a
 						>{:else}Source not recorded{/if}
 				</dd>
 			</div>
 		</dl>
-		<p class="data-note">
+		<p class="max-w-[84ch] text-xs leading-[1.7] text-muted">
 			A missing value means it is unavailable in this reference dataset. Values can vary with
 			measurement method and conditions.
 		</p>
 	</section>
 
-	<nav class="neighbor-nav" aria-label="Browse neighboring elements">
-		{#if previous}
-			<a href={neighborHref(previous.number)} class="neighbor previous"
-				><Icon name="arrow-left" size={20} /><span
-					class="neighbor-symbol"
-					style={`color: var(--category-${previous.category})`}>{previous.symbol}</span
-				><span><small>Previous element</small><strong>{previous.name}</strong></span><span
-					class="neighbor-number">{previous.number}</span
-				></a
-			>
-		{:else}<div class="neighbor-placeholder"></div>{/if}
-		{#if next}
-			<a href={neighborHref(next.number)} class="neighbor next"
-				><span class="neighbor-number">{next.number}</span><span
-					><small>Next element</small><strong>{next.name}</strong></span
-				><span class="neighbor-symbol" style={`color: var(--category-${next.category})`}
-					>{next.symbol}</span
-				><Icon name="arrow-right" size={20} /></a
-			>
-		{:else}<div class="neighbor-placeholder"></div>{/if}
+	<nav
+		class="neighbor-nav grid grid-cols-2 gap-5 border-t border-border pt-6.5 max-sm:gap-3"
+		aria-label="Browse neighboring elements"
+	>
+		{@render neighbor(previous, 'Previous')}
+		{@render neighbor(next, 'Next')}
 	</nav>
 </div>
-
-<style>
-	.compare-action {
-		display: flex;
-		align-items: center;
-		flex-wrap: wrap;
-		gap: 10px;
-		grid-column: 1/-1;
-		margin-top: 16px;
-		font-size: 13px;
-	}
-	.standard-state {
-		grid-column: 1/-1;
-		color: var(--muted);
-		font-size: 13px;
-		margin-top: 12px;
-	}
-	.element-toolbar {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 20px;
-		margin-bottom: 32px;
-	}
-	.back-link {
-		display: inline-flex;
-		align-items: center;
-		gap: 8px;
-		color: var(--muted);
-		font-size: 14px;
-		min-height: 44px;
-		text-decoration: none;
-		border-radius: 4px;
-	}
-	.back-link:hover {
-		color: var(--text);
-	}
-	.position-label {
-		display: flex;
-		gap: 20px;
-		color: var(--muted);
-		font-size: 13px;
-	}
-	.position-label span + span {
-		border-left: 1px solid var(--border);
-		padding-left: 20px;
-	}
-	.element-hero {
-		display: grid;
-		grid-template-columns: 215px minmax(0, 1fr) 320px;
-		gap: 36px;
-		align-items: center;
-		padding-bottom: 38px;
-	}
-	.specimen {
-		min-height: 267px;
-		border: 1px solid var(--element-color);
-		background: var(--element-bg);
-		border-radius: 12px;
-		padding: 19px 20px;
-		display: flex;
-		flex-direction: column;
-		color: var(--element-color);
-	}
-	.specimen-top {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		font-size: 18px;
-		font-variant-numeric: tabular-nums;
-	}
-	.specimen-top span:last-child {
-		text-align: right;
-		line-height: 1.35;
-		font-family: var(--font-body);
-		font-size: 12px;
-	}
-	.element-symbol {
-		display: block;
-		margin: auto 0;
-		font-family: var(--font-display);
-		font-size: 100px;
-		font-weight: 500;
-		letter-spacing: -6px;
-		line-height: 1.2;
-	}
-	.specimen-mass {
-		font-family: var(--font-display);
-		font-size: 23px;
-		font-weight: 500;
-		font-variant-numeric: tabular-nums;
-	}
-	.specimen-mass-label {
-		font-size: 11px;
-		margin-top: 3px;
-	}
-	.category-label {
-		display: inline-flex;
-		align-items: center;
-		gap: 8px;
-		color: var(--element-color);
-		font-size: 13px;
-	}
-	.category-dot {
-		background: currentColor;
-		height: 6px;
-		width: 6px;
-		border-radius: 50%;
-	}
-	h1 {
-		font-family: var(--font-display);
-		font-size: clamp(40px, 4.5vw, 60px);
-		font-weight: 500;
-		letter-spacing: -2px;
-		line-height: 1.13;
-		margin: 12px 0 18px;
-		overflow-wrap: anywhere;
-	}
-	.element-summary {
-		font-size: 15px;
-		color: var(--muted);
-		line-height: 1.8;
-		margin: 0;
-		max-width: 64ch;
-	}
-	.discovery-line {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 6px;
-		font-size: 12px;
-		color: var(--muted);
-		margin-top: 21px;
-		line-height: 1.7;
-	}
-	.discovery-line strong {
-		color: var(--text);
-		font-weight: 500;
-	}
-	.atom-preview {
-		max-width: 320px;
-		width: 100%;
-		justify-self: center;
-	}
-	h2 {
-		font-family: var(--font-display);
-		font-size: 21px;
-		font-weight: 500;
-		margin: 0;
-		letter-spacing: -0.5px;
-	}
-	.physical-section {
-		border-top: 1px solid var(--border);
-		border-bottom: 1px solid var(--border);
-		padding: 29px 0 32px;
-	}
-	.section-heading {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 24px;
-		margin-bottom: 26px;
-	}
-	.section-heading p {
-		font-size: 13px;
-		color: var(--muted);
-		margin: 0;
-	}
-	.physical-properties {
-		display: grid;
-		grid-template-columns: repeat(6, minmax(0, 1fr));
-		margin: 0;
-	}
-	.physical-properties > div {
-		padding: 0 20px;
-		border-left: 1px solid var(--border);
-		min-width: 0;
-	}
-	.physical-properties > div:first-child {
-		border-left: 0;
-		padding-left: 0;
-	}
-	.physical-properties > div:last-child {
-		padding-right: 0;
-	}
-	dt {
-		color: var(--muted);
-		font-size: 12px;
-		line-height: 1.5;
-	}
-	dd {
-		color: var(--text);
-		margin: 9px 0 0;
-		font-family: var(--font-display);
-		font-size: 22px;
-		line-height: 1.4;
-		font-variant-numeric: tabular-nums;
-		overflow-wrap: anywhere;
-	}
-	dd small {
-		display: block;
-		margin-top: 2px;
-		font-family: var(--font-body);
-		color: var(--muted);
-		font-size: 11px;
-	}
-	dd.text-value {
-		font-family: var(--font-body);
-		font-size: 16px;
-		padding-top: 3px;
-	}
-	.detail-columns {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
-		gap: 24px;
-		margin: 32px 0;
-	}
-	.electron-panel,
-	.element-trends {
-		padding: 28px;
-		min-width: 0;
-	}
-	.panel-description {
-		color: var(--muted);
-		font-size: 13px;
-		line-height: 1.7;
-		margin: 9px 0 24px;
-	}
-	.electronic-properties {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 24px 20px;
-		margin: 26px 0 0;
-	}
-	.electronic-properties dd {
-		font-size: 24px;
-	}
-	.trend-heading {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 16px;
-		margin-bottom: 18px;
-	}
-	.chart-link {
-		display: grid;
-		place-items: center;
-		min-width: 44px;
-		min-height: 44px;
-		color: var(--muted);
-		border-radius: 6px;
-		margin: -10px -10px -10px 0;
-	}
-	.chart-link:hover {
-		background: var(--surface-raised);
-		color: var(--text);
-	}
-	.trend-label {
-		display: block;
-		color: var(--muted);
-		font-size: 12px;
-		margin: 0 0 7px;
-	}
-	select {
-		width: 100%;
-		font-size: 14px;
-		background: var(--surface-raised);
-		border-radius: 7px;
-		margin-bottom: 14px;
-	}
-	.element-notes {
-		padding: 0 0 32px;
-	}
-	.element-notes dl {
-		display: grid;
-		grid-template-columns: 1.2fr 1fr 0.8fr;
-		gap: 24px;
-		margin: 23px 0 22px;
-	}
-	.element-notes dd {
-		font-family: var(--font-body);
-		font-size: 14px;
-		line-height: 1.7;
-		margin-top: 6px;
-	}
-	.element-notes a {
-		display: inline-flex;
-		align-items: center;
-		gap: 7px;
-		color: var(--accent);
-		text-decoration: none;
-		min-height: 32px;
-	}
-	.element-notes a:hover {
-		text-decoration: underline;
-	}
-	.data-note {
-		color: var(--muted);
-		font-size: 12px;
-		max-width: 84ch;
-		line-height: 1.7;
-		margin: 0;
-	}
-	.neighbor-nav {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: 20px;
-		border-top: 1px solid var(--border);
-		padding-top: 26px;
-	}
-	.neighbor {
-		display: flex;
-		align-items: center;
-		gap: 15px;
-		text-decoration: none;
-		padding: 14px 18px;
-		border: 1px solid var(--border);
-		border-radius: 8px;
-		color: var(--text);
-		min-width: 0;
-		transition:
-			background var(--motion-fast),
-			border-color var(--motion-fast);
-	}
-	.neighbor:hover {
-		background: var(--surface);
-		border-color: var(--muted);
-	}
-	.neighbor small {
-		display: block;
-		color: var(--muted);
-		font-size: 11px;
-		margin-bottom: 3px;
-	}
-	.neighbor strong {
-		display: block;
-		font-weight: 500;
-		font-size: 15px;
-		overflow-wrap: anywhere;
-	}
-	.neighbor-symbol {
-		font-family: var(--font-display);
-		font-size: 30px;
-		min-width: 43px;
-	}
-	.neighbor-number {
-		font-family: var(--font-display);
-		font-size: 24px;
-		color: var(--muted);
-		margin-left: auto;
-	}
-	.next {
-		text-align: right;
-		justify-content: flex-end;
-	}
-	.next .neighbor-number {
-		margin-right: auto;
-		margin-left: 0;
-	}
-	@media (max-width: 1180px) {
-		.element-hero {
-			grid-template-columns: 190px minmax(0, 1fr) 250px;
-			gap: 24px;
-		}
-		.specimen {
-			min-height: 245px;
-		}
-		.element-symbol {
-			font-size: 88px;
-		}
-		.physical-properties {
-			grid-template-columns: repeat(3, minmax(0, 1fr));
-			gap: 28px 0;
-		}
-		.physical-properties > div:nth-child(4) {
-			border-left: 0;
-			padding-left: 0;
-		}
-		.physical-properties > div:nth-child(3) {
-			padding-right: 0;
-		}
-	}
-	@media (max-width: 920px) {
-		.element-hero {
-			grid-template-columns: 180px minmax(0, 1fr);
-			align-items: start;
-		}
-		.atom-preview {
-			grid-column: 1 / -1;
-			max-width: 280px;
-			margin-top: -4px;
-		}
-		.detail-columns {
-			grid-template-columns: 1fr;
-		}
-		.section-heading {
-			align-items: start;
-			flex-direction: column;
-			gap: 8px;
-		}
-	}
-	@media (max-width: 600px) {
-		.element-toolbar {
-			margin-bottom: 21px;
-			gap: 10px;
-		}
-		.position-label {
-			font-size: 11px;
-			gap: 10px;
-		}
-		.position-label span + span {
-			padding-left: 10px;
-		}
-		.element-hero {
-			grid-template-columns: 112px minmax(0, 1fr);
-			gap: 17px;
-			padding-bottom: 28px;
-		}
-		.specimen {
-			min-height: 176px;
-			padding: 12px;
-			border-radius: 9px;
-		}
-		.specimen-top {
-			font-size: 13px;
-		}
-		.specimen-top span:last-child {
-			font-size: 9px;
-		}
-		.element-symbol {
-			font-size: 64px;
-			letter-spacing: -4px;
-		}
-		.specimen-mass {
-			font-size: 16px;
-		}
-		.specimen-mass-label {
-			font-size: 9px;
-		}
-		.category-label {
-			font-size: 11px;
-			gap: 6px;
-		}
-		h1 {
-			font-size: 35px;
-			letter-spacing: -1.2px;
-			margin-top: 9px;
-			margin-bottom: 14px;
-		}
-		.element-summary {
-			font-size: 14px;
-			line-height: 1.7;
-		}
-		.compare-action,
-		.standard-state {
-			margin: 0;
-		}
-		.element-story {
-			display: contents;
-		}
-		.element-story > .category-label {
-			align-self: end;
-		}
-		.element-story > h1 {
-			grid-column: 2;
-			grid-row: 2;
-			align-self: start;
-		}
-		.specimen {
-			grid-row: 1 / 3;
-		}
-		.element-summary,
-		.discovery-line {
-			grid-column: 1 / -1;
-		}
-		.discovery-line {
-			margin-top: -4px;
-		}
-		.atom-preview {
-			max-width: 260px;
-			margin-top: 0;
-		}
-		.physical-section {
-			padding: 24px 0;
-		}
-		.physical-properties {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-			gap: 23px 0;
-		}
-		.physical-properties > div {
-			padding: 0 14px;
-		}
-		.physical-properties > div:nth-child(odd) {
-			border-left: 0;
-			padding-left: 0;
-			padding-right: 14px;
-		}
-		.physical-properties > div:nth-child(even) {
-			border-left: 1px solid var(--border);
-			padding-left: 16px;
-			padding-right: 0;
-		}
-		.electron-panel,
-		.element-trends {
-			padding: 21px;
-		}
-		.detail-columns {
-			gap: 20px;
-			margin: 25px 0;
-		}
-		.electronic-properties {
-			gap: 23px 16px;
-		}
-		.electronic-properties dd {
-			font-size: 21px;
-		}
-		.element-notes dl {
-			grid-template-columns: 1fr;
-			gap: 18px;
-		}
-		.neighbor-nav {
-			gap: 12px;
-		}
-		.neighbor {
-			padding: 12px;
-			gap: 8px;
-		}
-		.neighbor-symbol {
-			min-width: auto;
-			font-size: 24px;
-		}
-		.neighbor-number {
-			display: none;
-		}
-		.neighbor strong {
-			font-size: 12px;
-		}
-		.neighbor small {
-			font-size: 10px;
-		}
-		.neighbor :global(svg) {
-			display: none;
-		}
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.neighbor {
-			transition: none;
-		}
-	}
-</style>

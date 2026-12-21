@@ -1,4 +1,4 @@
-import { elements } from '../src/lib/data/elements.js';
+import { elements } from '#lib/data/elements.js';
 
 const pages = [
 	'',

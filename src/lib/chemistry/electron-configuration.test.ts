@@ -4,9 +4,8 @@ import {
 	configurationText,
 	expandElectronConfiguration,
 	getDifferingOrbitals,
-	getElectronConfiguration,
-	normalizeConfigurationView
-} from './electron-configuration';
+	getElectronConfiguration
+} from './electron-configuration.js';
 
 describe('full electron configurations', () => {
 	test('expands and validates every recorded element without changing the data', () => {
@@ -87,17 +86,13 @@ describe('full electron configurations', () => {
 		expect(configurationText(invalid, 'full')).toBe('1s1');
 	});
 
-	test('copies plain notation for each view and accepts only supported URL views', () => {
+	test('copies plain notation for each view', () => {
 		const result = getElectronConfiguration(getElement('Fe')!);
 		expect(configurationText(result, 'short')).toBe('[Ar] 3d6 4s2');
 		expect(configurationText(result, 'full')).toBe('1s2 2s2 2p6 3s2 3p6 3d6 4s2');
 		expect(configurationText(result, 'shell')).toBe(
 			'n=1: 1s2 (2 electrons)\nn=2: 2s2 2p6 (8 electrons)\nn=3: 3s2 3p6 3d6 (14 electrons)\nn=4: 4s2 (2 electrons)'
 		);
-		for (const view of ['short', 'shell', 'full'] as const)
-			expect(normalizeConfigurationView(view)).toBe(view);
-		expect(normalizeConfigurationView(null)).toBe('full');
-		expect(normalizeConfigurationView('invalid')).toBe('full');
 	});
 });
 

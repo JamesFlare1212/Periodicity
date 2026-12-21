@@ -3,14 +3,14 @@ import { randomUUID } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import type { Plugin } from 'vite';
 
-const marker = '<!-- periodicity:bootstrap -->';
+const marker = '%sveltekit.head%';
 const templatePath = '.svelte-kit/generated/app.html';
 const inputs = [
 	'src/app.html',
-	'src/lib/bootstrap.ts',
-	'src/lib/initial-view.ts',
-	'src/lib/view-state.ts',
-	'src/lib/theme.ts',
+	'src/lib/app/bootstrap.ts',
+	'src/lib/app/initial-view.ts',
+	'src/lib/app/view-state.ts',
+	'src/lib/app/theme.ts',
 	'src/lib/data/metadata.ts'
 ];
 
@@ -18,7 +18,7 @@ export async function renderAppTemplate(root = process.cwd()): Promise<string> {
 	const template = await readFile(join(root, 'src/app.html'), 'utf8');
 	if (!template.includes(marker)) throw new Error('The application bootstrap marker is missing.');
 	const result = await Bun.build({
-		entrypoints: [join(root, 'src/lib/bootstrap.ts')],
+		entrypoints: [join(root, 'src/lib/app/bootstrap.ts')],
 		target: 'browser',
 		format: 'iife',
 		minify: true
@@ -26,7 +26,7 @@ export async function renderAppTemplate(root = process.cwd()): Promise<string> {
 	if (!result.success)
 		throw new AggregateError(result.logs, 'The application bootstrap build failed.');
 	const bootstrap = (await result.outputs[0].text()).replaceAll('</script', '<\\/script');
-	return template.replace(marker, `<script>${bootstrap}</script>`);
+	return template.replace(marker, () => `<script>${bootstrap}</script>\n${marker}`);
 }
 
 export async function generateAppTemplate(
@@ -58,7 +58,6 @@ export async function generateAppTemplate(
 	return output;
 }
 
-/** Rebuild inline startup code when its source changes during development. */
 export function appTemplatePlugin(root = process.cwd(), generate = generateAppTemplate): Plugin {
 	return {
 		name: 'periodicity-app-template',

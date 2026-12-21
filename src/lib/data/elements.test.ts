@@ -1,7 +1,10 @@
-import masses from './masses.generated.json';
+import masses from '#lib/data/generated/masses.generated.json' with { type: 'json' };
 import { describe, expect, test } from 'bun:test';
-import records from './element-records.json';
-import { normalizeElementRecords, serializeElements } from './normalize-elements.js';
+import records from '#lib/data/reference/element-records.json' with { type: 'json' };
+import {
+	normalizeElementRecords,
+	serializeElements
+} from '#lib/data/reference/normalize-elements.js';
 import {
 	availableTrends,
 	categories,
@@ -16,7 +19,7 @@ import {
 	ROOM_TEMPERATURE,
 	searchElements,
 	trendDefinitions
-} from './elements';
+} from './elements.js';
 
 const element = (identifier: number | string) => {
 	const result = getElement(identifier);
@@ -27,9 +30,9 @@ const element = (identifier: number | string) => {
 describe('preserved reference data', () => {
 	test('keeps committed runtime data in sync with the complete reference conversion', async () => {
 		expect(elements).toEqual(normalizeElementRecords(records));
-		expect(await Bun.file(new URL('./elements.generated.json', import.meta.url)).text()).toBe(
-			serializeElements(records)
-		);
+		expect(
+			await Bun.file(new URL('./generated/elements.generated.json', import.meta.url)).text()
+		).toBe(serializeElements(records));
 	});
 
 	test('keeps reference-only records and conversion out of the browser bundle', async () => {

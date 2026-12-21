@@ -191,9 +191,10 @@ test('dialog restores its actual entry even when activation did not focus it', a
 	await page.getByRole('link', { name: 'Periodicity home' }).focus();
 	await trigger.evaluate((button: HTMLButtonElement) => button.click());
 	await expect(page.getByRole('dialog')).toBeVisible();
+	await expect(page.locator('body')).toHaveCSS('overflow', 'hidden');
 	await page.keyboard.press('Escape');
 	await expect(trigger).toBeFocused();
-	await expect.poll(() => page.evaluate(() => document.body.style.overflow)).toBe('');
+	await expect(page.locator('body')).toHaveCSS('overflow', 'visible');
 });
 
 test('dialog ignores a drag from inside to the backdrop, then closes on a backdrop click', async ({
@@ -213,7 +214,7 @@ test('dialog ignores a drag from inside to the backdrop, then closes on a backdr
 	await page.mouse.click(2, 2);
 	await expect(dialog).toHaveCount(0);
 	await expect(trigger).toBeFocused();
-	await expect.poll(() => page.evaluate(() => document.body.style.overflow)).toBe('');
+	await expect(page.locator('body')).toHaveCSS('overflow', 'visible');
 });
 
 test('dialog navigation restores body scrolling without dragging focus back to the old route', async ({
@@ -226,7 +227,7 @@ test('dialog navigation restores body scrolling without dragging focus back to t
 	await expect(page).toHaveURL(/\/element\/1\//);
 	await expect(page.getByRole('dialog')).toHaveCount(0);
 	await expect(page.locator('body')).toBeFocused();
-	await expect.poll(() => page.evaluate(() => document.body.style.overflow)).toBe('');
+	await expect(page.locator('body')).toHaveCSS('overflow', 'visible');
 });
 
 test('quick mass undoes in insertion order and restores a fallback when its tile is hidden', async ({
@@ -347,13 +348,13 @@ for (const disposition of ['hidden', 'removed'] as const) {
 		const trigger = page.getByRole('button', { name: 'Full configuration', exact: true });
 		await trigger.click();
 		await trigger.evaluate((button: HTMLButtonElement, disposition) => {
-			if (disposition === 'hidden') button.style.display = 'none';
+			if (disposition === 'hidden') button.hidden = true;
 			else button.remove();
 		}, disposition);
 		await page.keyboard.press('Escape');
 		await expect(page.getByRole('dialog')).toHaveCount(0);
 		await expect(page.locator('#main')).toBeFocused();
-		await expect.poll(() => page.evaluate(() => document.body.style.overflow)).toBe('');
+		await expect(page.locator('body')).toHaveCSS('overflow', 'visible');
 	});
 }
 
@@ -403,7 +404,6 @@ test('calculator keeps a valid result when history persistence fails', async ({ 
 	expect(errors).toEqual([]);
 });
 
-// Component reuse must not carry a warning for a previous element into a new URL.
 test('a fresh element navigation clears the previous failed-link notice', async ({ page }) => {
 	await page.goto('/element/26/');
 	await ready(page);

@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import Icon from '#lib/components/Icon.svelte';
+	import Icon from '#lib/components/shared/Icon.svelte';
 </script>
 
 <svelte:head><title>{page.status} | Periodicity</title></svelte:head>
-<div class="page-shell error-page">
-	<Icon name="atom" size={60} />
+<div class="page-shell flex min-h-[65dvh] flex-col items-start justify-center gap-5">
+	<Icon class="text-accent" name="atom" size={60} />
 	<p class="text-muted">{page.status}</p>
-	<h1 class="page-heading">
+	<h1 class="page-heading max-w-[650px]">
 		{page.status === 404 ? 'This element of the site is missing.' : 'The page could not be loaded.'}
 	</h1>
 	<p class="text-muted">
@@ -19,20 +19,3 @@
 		>Explore the elements <Icon name="arrow-right" size={18} /></a
 	>
 </div>
-
-<style>
-	.error-page {
-		min-height: 65dvh;
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		justify-content: center;
-		gap: 20px;
-	}
-	.error-page > :global(svg) {
-		color: var(--accent);
-	}
-	.error-page h1 {
-		max-width: 650px;
-	}
-</style>

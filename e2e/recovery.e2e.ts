@@ -67,7 +67,7 @@ for (const unavailable of ['visibility', 'inert', 'disabled'] as const) {
 		const trigger = page.getByRole('button', { name: 'Full configuration', exact: true });
 		await trigger.click();
 		await trigger.evaluate((button: HTMLButtonElement, unavailable) => {
-			if (unavailable === 'visibility') button.style.visibility = 'hidden';
+			if (unavailable === 'visibility') button.classList.add('invisible');
 			else if (unavailable === 'inert') button.inert = true;
 			else button.disabled = true;
 		}, unavailable);

@@ -1,8 +1,8 @@
 # Periodicity
 
-An interactive atlas of all 118 chemical elements, rebuilt with **Bun, SvelteKit 3, Svelte 5, and TypeScript**.
+An interactive atlas of all 118 chemical elements, rebuilt with **Bun, SvelteKit 3, Svelte 5, TypeScript, and Tailwind CSS 4**.
 
-[![Periodicity desktop periodic table in dark appearance](screenshots/periodicity-desktop.png)](screenshots/periodicity-desktop.png)
+[![Periodicity desktop periodic table in dark appearance](docs/screenshots/periodicity-desktop.png)](docs/screenshots/periodicity-desktop.png)
 
 Explore the periodic table, follow six periodic trends, compare up to four elements, and calculate molecular mass from a chemical formula.
 
@@ -19,15 +19,18 @@ bun run dev
 
 Open the local URL printed by Vite (normally `http://localhost:5173`).
 
+Run diagnostics, unit tests, data checks, and formatting checks before building. The build prerenders all 122 pages and verifies their descriptions.
+
 ```sh
-bun run check       # Svelte and strict TypeScript diagnostics
-bun test            # Data, URL state, keyboard navigation, and chemistry
-bun run data:check  # Verify the element and calculator datasets
-bun run build       # Prerender and check descriptions on all 122 pages
-bun run preview     # Serve the production build locally
-bun run format      # Format the source and documentation
+bun run check
+bun test
+bun run data:check
 bun run format:check
+bun run build
+bun run preview
 ```
+
+Use `bun run format` to format source files and documentation, including the Tailwind utility order in templates.
 
 Browser regressions run against the production build. Install Chromium once, including system libraries on Linux, then run:
 
@@ -51,7 +54,7 @@ Find an element by name, symbol, or atomic number. The search also accepts spell
 
 Select a tile to lock its preview. Select it again to open its detail page, or use the close button or Escape to unlock it. A locked preview stays available when you filter out its family. Use **Color by** to switch between family colors, physical states, and property heatmaps; the example below maps electronegativity with fluorine selected.
 
-[![Periodic table colored by electronegativity with fluorine selected](screenshots/periodicity-heatmap.png)](screenshots/periodicity-heatmap.png)
+[![Periodic table colored by electronegativity with fluorine selected](docs/screenshots/periodicity-heatmap.png)](docs/screenshots/periodicity-heatmap.png)
 
 ### Full electron configuration
 
@@ -59,7 +62,7 @@ Select **Full configuration** in an element preview to expand its noble-gas core
 
 The element page uses the same viewer, defaults to Full, and preserves the view when browsing neighboring elements. Share a shell view with `/element/26/?configuration=shell#electronic-heading`.
 
-[![Iron electron configuration dialog in By shell view](screenshots/periodicity-configuration.png)](screenshots/periodicity-configuration.png)
+[![Iron electron configuration dialog in By shell view](docs/screenshots/periodicity-configuration.png)](docs/screenshots/periodicity-configuration.png)
 
 ### Quick molar mass
 
@@ -67,7 +70,7 @@ Build a formula directly on the periodic table: right-click tiles or focus a til
 
 **Undo** removes the last atom; **Close** or Escape clears the calculation. Open **Full calculator** to see the composition and mass percentages.
 
-[![Quick molar mass preview calculating water from two hydrogen atoms and one oxygen atom](screenshots/periodicity-quick-mass.png)](screenshots/periodicity-quick-mass.png)
+[![Quick molar mass preview calculating water from two hydrogen atoms and one oxygen atom](docs/screenshots/periodicity-quick-mass.png)](docs/screenshots/periodicity-quick-mass.png)
 
 ### Temperature and physical states
 
@@ -77,7 +80,7 @@ The number field accepts fractional kelvin. Dragging updates the colors and coun
 
 These states are educational approximations at ordinary pressure. Element pages and comparison rows label the recorded standard state separately. Missing measurements remain unknown, and transitions without a liquid interval are handled separately. Desktop controls keep their layout space when hidden; small windows collapse it to keep the grid close to the toolbar.
 
-[![Periodic table showing estimated physical states at 1000 kelvin](screenshots/periodicity-temperature.png)](screenshots/periodicity-temperature.png)
+[![Periodic table showing estimated physical states at 1000 kelvin](docs/screenshots/periodicity-temperature.png)](docs/screenshots/periodicity-temperature.png)
 
 ### Periodic trends
 
@@ -85,12 +88,12 @@ Click a chart point, use the keyboard, or pick an element from the menu to share
 
 Follow six properties: ionization energy, electronegativity, atomic radius, electron affinity, density, and melting point. Filter by period and inspect exact values on the interactive chart, or switch to **Data** for a sortable, searchable, paginated table. Missing measurements appear as gaps or unavailable values, rather than zeroes.
 
-[![Ionization energy chart across all periods with an exact hydrogen value and recorded extremes](screenshots/periodicity-trends.png)](screenshots/periodicity-trends.png)
+[![Ionization energy chart across all periods with an exact hydrogen value and recorded extremes](docs/screenshots/periodicity-trends.png)](docs/screenshots/periodicity-trends.png)
 
 <details>
 <summary>Data view: electronegativity in period 3</summary>
 
-[![Electronegativity data table filtered to period 3 with sorting, search, and pagination controls](screenshots/periodicity-trends-data.png)](screenshots/periodicity-trends-data.png)
+[![Electronegativity data table filtered to period 3 with sorting, search, and pagination controls](docs/screenshots/periodicity-trends-data.png)](docs/screenshots/periodicity-trends-data.png)
 
 </details>
 
@@ -98,7 +101,7 @@ Follow six properties: ionization energy, electronegativity, atomic radius, elec
 
 Open an element’s page to read its original summary, discovery information, and physical properties. Inspect an illustrative electron-shell model, expand the electron configuration, and see the element’s position on a periodic trend chart. Neighbor links let you continue through the table; the example below explores iron.
 
-[![Iron detail page with its summary, shell model, physical properties, full electron configuration, and trend chart](screenshots/periodicity-element.png)](screenshots/periodicity-element.png)
+[![Iron detail page with its summary, shell model, physical properties, full electron configuration, and trend chart](docs/screenshots/periodicity-element.png)](docs/screenshots/periodicity-element.png)
 
 ### Compare elements
 
@@ -106,7 +109,7 @@ Select up to four elements using search or the comparison table. The action on a
 
 Click a selected tile again or its label to remove it, or use **Clear all** to start over. Arrow keys move between tiles, and Enter or Space selects them. Small screens offer a grid and a horizontally scrollable full table, and selections are saved in the page’s URL for sharing.
 
-[![Side-by-side comparison of carbon, silicon, germanium, and tin with differing orbital occupancies highlighted](screenshots/periodicity-compare.png)](screenshots/periodicity-compare.png)
+[![Side-by-side comparison of carbon, silicon, germanium, and tin with differing orbital occupancies highlighted](docs/screenshots/periodicity-compare.png)](docs/screenshots/periodicity-compare.png)
 
 ### Molar mass calculator
 
@@ -114,7 +117,7 @@ Enter a chemical formula to calculate its molar mass, atom counts, each element�
 
 The example calculates **copper sulfate pentahydrate**, `CuSO4·5H2O`, at **249.682 g/mol**, with a breakdown of all four elements. On small screens the answer appears immediately after the input, above the examples. An invalid symbol is selected for correction. Use the built-in examples to try another formula, or share a calculated formula through the page’s URL.
 
-[![Copper sulfate pentahydrate molar mass calculation with atom counts, elemental contributions, and mass percentages](screenshots/periodicity-calculator.png)](screenshots/periodicity-calculator.png)
+[![Copper sulfate pentahydrate molar mass calculation with atom counts, elemental contributions, and mass percentages](docs/screenshots/periodicity-calculator.png)](docs/screenshots/periodicity-calculator.png)
 
 ### Mobile layout, appearance, and accessibility
 
@@ -123,8 +126,8 @@ On small screens the grid opens without a default preview. Selecting an element 
 <details>
 <summary>Mobile preview</summary>
 
-<a href="screenshots/periodicity-mobile.png">
-<img src="screenshots/periodicity-mobile.png" alt="Periodicity mobile element grid and carbon preview in dark appearance" width="390" />
+<a href="docs/screenshots/periodicity-mobile.png">
+<img src="docs/screenshots/periodicity-mobile.png" alt="Periodicity mobile element grid and carbon preview in dark appearance" width="390" />
 </a>
 
 </details>
@@ -134,7 +137,7 @@ Use Tab to enter or leave the element tiles, arrow keys to move within them, and
 <details>
 <summary>Light appearance</summary>
 
-[![Periodic table and carbon preview in light appearance](screenshots/periodicity-light.png)](screenshots/periodicity-light.png)
+[![Periodic table and carbon preview in light appearance](docs/screenshots/periodicity-light.png)](docs/screenshots/periodicity-light.png)
 
 </details>
 
@@ -147,30 +150,36 @@ The static adapter also emits `404.html`. Configure your host to serve it for un
 ## Project structure
 
 ```text
-src/routes/                 Explorer, trends, comparison, calculator, and element routes
-src/lib/components/         Shared table layout, element buttons, viewers, and charts
-src/lib/data/               Generated runtime data, original records, metadata, and provenance
-src/lib/chemistry/          Formula and electron-configuration logic with unit tests
-src/lib/ui/                 Keyboard navigation, view-link persistence, and unit tests
-src/lib/view-state.ts       Shared route defaults, URL parsing and serialization
-scripts/                    Reference-data generation
-e2e/                        Playwright browser regressions
-src/app.css                 Paired theme tokens, fonts, and shared controls
-design-system/periodicity/  Design decisions and interaction principles
-help/                       Developer invariants, risk notes, and regression guidance
+src/routes/                Pages, route data, and navigation
+src/lib/app/               Startup, theme, comparison state, and URL persistence
+src/lib/chemistry/         Formula parsing, atom selection, and electron configurations
+src/lib/components/        Calculator, compare, configuration, table, trends, and shared UI
+src/lib/data/              Typed element lookup, metadata, and number formatting
+src/lib/data/reference/    Original data, normalization, provenance, and license
+src/lib/data/generated/    Committed application and calculator datasets
+src/styles/                Tailwind entry point and shared theme
+scripts/                   Template generation, dataset generation, and build checks
+e2e/                       Playwright browser regressions
+docs/                      Developer guide, design notes, prototype, and screenshots
 ```
 
 Svelte 5 runes drive the interface. SvelteKit 3 uses package subpath imports (`#lib/*`) and its current configuration in `vite.config.ts`. Shared route parsers also drive the pre-hydration bootstrap. URL state uses the effective shallow-navigation URL so repeated interactions preserve selections, display modes, temperature, and filters. Shallow writes are guarded by request ownership before history changes; canceled or stale requests cannot report a successful save or overwrite a newer view.
 
 The explorer and comparison picker share `PeriodicTable.svelte`, `ElementButton.svelte`, layout controls, and keyboard navigation. The explorer mounts one set of 118 tiles and one preview; CSS adapts that same tree for the desktop table, mobile grid, and mobile table. Bun unit tests live beside the modules they protect; browser tests live in `e2e/`.
 
-See the [developer state and regression guide](help/development-state-machines.md) for transition invariants, reproduced failure sequences, test coverage, and remaining risks. Keep it in sync when changing URL persistence, input priority, modal focus, or async feedback.
+See the [developer state and regression guide](docs/development-state-machines.md) for transition invariants, reproduced failure sequences, test coverage, and remaining risks. Keep it in sync when changing URL persistence, input priority, modal focus, or async feedback.
+
+### Styling and design prototype
+
+The Tailwind Vite plugin compiles [the application stylesheet](src/styles/app.css) from the HTML shell, Svelte components, and routes. Put component utilities in the templates and keep shared controls in the Tailwind layers. The [tile utilities](src/styles/tiles.css) group the classes repeated on all 118 buttons to keep the prerendered pages small. The [theme](src/styles/theme.css) defines typography, breakpoints, and paired light and dark colors. Use complete utility names with CSS variables for data-dependent values such as tile coordinates and heatmap colors.
+
+The [design guide](docs/design/README.md) describes table layouts and interactions. To try the [electron configuration prototype](docs/design/electron-configuration.md), run `bun run prototype:build` and open `docs/design/prototype/dist/index.html`. The prototype shares the app’s local fonts, theme, element records, and electron configuration logic. Keep its generated assets together when copying it. The main site build excludes the prototype.
 
 ## Reference data
 
-This rewrite preserves the original project's 118-element dataset and its curated property corrections. The original general records came from [Periodic-Table-JSON](https://github.com/Bowserinator/Periodic-Table-JSON); numeric properties came from `periodic-table@0.0.8`. Both are vendored as reference data. See [provenance and units](src/lib/data/PROVENANCE.md) and the [upstream data license](src/lib/data/periodic-table-LICENSE.txt).
+This rewrite preserves the original project's 118-element dataset and its curated property corrections. The original general records came from [Periodic-Table-JSON](https://github.com/Bowserinator/Periodic-Table-JSON); numeric properties came from `periodic-table@0.0.8`. Both are vendored as reference data. See [provenance and units](src/lib/data/reference/PROVENANCE.md) and the [upstream data license](src/lib/data/reference/periodic-table-LICENSE.txt).
 
-`scripts/generate-elements.ts` normalizes those records into the committed `elements.generated.json`, containing the properties used by the application. The calculator loads only the five fields in `masses.generated.json`. Both datasets are generated from the same records. Development and production builds check its freshness; after changing reference records or normalization, regenerate and commit both files.
+`scripts/generate-elements.ts` normalizes those records into the committed `elements.generated.json`, containing the properties used by the application. The calculator loads only the five fields in `masses.generated.json`. Both datasets are generated from the same records. Development and production builds check both files for freshness. After changing reference records or normalization, regenerate and commit both files.
 
 ```sh
 bun run data:generate

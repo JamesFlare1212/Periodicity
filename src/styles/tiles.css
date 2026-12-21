@@ -1,0 +1,41 @@
+@utility tile-position {
+	@apply col-start-(--column) row-start-(--row) min-h-0 min-w-0 scroll-my-2;
+}
+
+@utility element-tile {
+	@apply @container relative flex size-full min-w-0 flex-col items-center justify-center rounded-[5px] border border-(--tile-color)/18 bg-(--tile-bg) px-[3px] pt-3.5 text-(--tile-color);
+	@apply transition-[opacity,border-color,background] focus-visible:z-2 focus-visible:outline-offset-1 motion-reduce:transition-none;
+	@apply aria-pressed:border-(--tile-color) aria-pressed:inset-ring aria-pressed:inset-ring-(--tile-color);
+	@apply not-aria-disabled:hover:z-2 not-aria-disabled:hover:border-(--tile-color) not-aria-disabled:hover:bg-[color-mix(in_srgb,var(--tile-color)_16%,var(--tile-bg))] not-aria-disabled:hover:bg-none;
+	@apply aria-disabled:cursor-not-allowed aria-disabled:not-focus-visible:border-border aria-disabled:not-focus-visible:bg-surface aria-disabled:not-focus-visible:text-muted aria-disabled:not-focus-visible:opacity-72;
+}
+
+@utility tile-dimmed {
+	@variant not-focus-visible {
+		@variant not-hover {
+			@apply border-border bg-surface bg-none text-muted;
+		}
+	}
+}
+
+@utility tile-number {
+	@apply absolute top-1 left-1.5 text-[10px] leading-none tabular-nums max-md:text-2xs;
+}
+
+@utility tile-symbol {
+	@apply shrink-0 font-display text-[clamp(21px,2vw,29px)] leading-[1.05] font-medium tracking-[-0.04em] max-md:text-[28px];
+}
+
+@utility tile-name {
+	@apply shrink-0 text-[10px] leading-[1.4] whitespace-nowrap max-md:text-2xs [@container(max-width:46px)]:hidden [@container(max-width:65px)]:text-[9px];
+}
+
+@utility tile-value {
+	@apply shrink-0 text-[10px] leading-[1.4] whitespace-nowrap tabular-nums;
+	@variant [@container(max-width:50px)] {
+		@apply text-[9px];
+	}
+	@variant [@container(max-width:46px)] {
+		@apply mt-1.5 text-[clamp(8px,20cqi,9px)] tracking-[-0.03em];
+	}
+}

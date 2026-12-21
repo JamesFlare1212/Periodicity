@@ -139,15 +139,15 @@ test('heatmaps show units and the small density readings fit inside their tiles'
 	await page.setViewportSize({ width: 1001, height: 800 });
 	await visit(page, '/?display=density');
 	for (const number of [1, 2]) {
-		const text = tile(page, number).locator('.value');
+		const text = tile(page, number).locator('.tile-value');
 		await expect(text).toHaveText(/e−\d/);
 		expect(
 			await text.evaluate((e) => e.getBoundingClientRect().width <= e.parentElement!.clientWidth)
 		).toBe(true);
 	}
 	await page.setViewportSize({ width: 320, height: 640 });
-	await expect(page.locator('.table-caption')).toContainText('g/cm³');
-	await expect(page.locator('.table-caption')).toContainText('Unknown');
+	await expect(page.locator('.heatmap-legend')).toContainText('g/cm³');
+	await expect(page.locator('.heatmap-legend')).toContainText('Unknown');
 	await fitsPage(page);
 });
 
@@ -234,4 +234,86 @@ test('a derived phase does not replace an unknown reference state', async ({ pag
 	await expect(page.getByRole('row', { name: /Recorded standard state/i })).toContainText(
 		'unknown'
 	);
+});
+
+test('a measured zero and an unknown heatmap value remain distinct in either theme', async ({
+	page
+}) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await visit(page, '/?display=electronAffinity');
+	const zero = tile(page, 2);
+	const missing = tile(page, 118);
+	await expect(zero.locator('.tile-value')).toHaveText('0');
+	await expect(missing.locator('.tile-value')).toHaveText('Unknown');
+	for (const theme of ['dark', 'light']) {
+		if (theme === 'light')
+			await page.getByRole('button', { name: 'Switch to light appearance' }).click();
+		await expect(zero).toHaveCSS('border-top-style', 'solid');
+		await expect(zero).toHaveCSS('background-image', 'none');
+		await expect(missing).toHaveCSS('border-top-style', 'dashed');
+		await expect(missing).toHaveCSS('background-image', /repeating-linear-gradient/);
+		const surface = await zero.evaluate((node) => getComputedStyle(node).backgroundColor);
+		await expect(missing).toHaveCSS('background-color', surface);
+		await expect(tile(page, 17)).not.toHaveCSS('background-color', surface);
+		await missing.hover();
+		await expect(missing).toHaveCSS('background-image', 'none');
+		await expect(missing).toHaveCSS('border-top-style', 'dashed');
+		await page.mouse.move(0, 0);
+		await expect(missing).toHaveCSS('background-image', /repeating-linear-gradient/);
+	}
+});
+
+test('series ranges stay on one line at the narrowest desktop table width', async ({ page }) => {
+	await page.setViewportSize({ width: 1001, height: 900 });
+	await visit(page, '/');
+	for (const label of ['57–71', '89–103']) {
+		const range = page.getByText(label, { exact: true });
+		await expect(range).toBeVisible();
+		expect(
+			await range.evaluate(
+				(node) =>
+					node.getBoundingClientRect().height <= parseFloat(getComputedStyle(node).lineHeight) + 1
+			)
+		).toBe(true);
+	}
+});
+
+test('narrow tiles hide long names while keeping the symbol and accessible name', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 317, height: 800 });
+	await visit(page, '/');
+	const praseodymium = tile(page, 59);
+	await expect(praseodymium.locator('.tile-name')).toBeHidden();
+	await expect(praseodymium.locator('.tile-symbol')).toBeVisible();
+	await expect(praseodymium).toHaveAccessibleName(/Praseodymium/);
+	await expect(tile(page, 2).locator('.tile-name')).toBeVisible();
+	await page.setViewportSize({ width: 390, height: 844 });
+	await expect(praseodymium.locator('.tile-name')).toBeVisible();
+});
+
+test('the configuration dialog keeps its controls reachable on a short landscape screen', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 844, height: 390 });
+	await visit(page, '/?element=118');
+	await page.getByRole('button', { name: 'Full configuration', exact: true }).click();
+	const dialog = page.getByRole('dialog');
+	const shell = dialog.getByRole('button', { name: 'By shell' });
+	await shell.click();
+	const viewer = dialog.locator('.configuration-viewer');
+	await expect(viewer).toHaveCSS('overflow-y', 'auto');
+	const scrolled = await viewer.evaluate((node) => {
+		node.scrollTop = node.scrollHeight;
+		return node.scrollTop;
+	});
+	expect(scrolled).toBeGreaterThan(0);
+	await expect(shell).toBeInViewport({ ratio: 1 });
+	await expect(dialog.getByRole('button', { name: 'Close', exact: true })).toBeInViewport({
+		ratio: 1
+	});
+	await expect(dialog.getByRole('link', { name: 'Open element page' })).toBeInViewport({
+		ratio: 1
+	});
+	await fitsPage(page);
 });

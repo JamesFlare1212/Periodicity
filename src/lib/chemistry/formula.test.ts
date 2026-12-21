@@ -6,7 +6,7 @@ import {
 	normalizeFormula,
 	parseFormula,
 	type FormulaElement
-} from './formula';
+} from './formula.js';
 
 const dataset: FormulaElement[] = [
 	{ number: 1, symbol: 'H', name: 'Hydrogen', atomicMass: 1.008, category: 'nonmetal' },

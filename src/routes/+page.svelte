@@ -10,22 +10,26 @@
 		getTrendRange,
 		trendDefinitions,
 		type Element,
-		type CategoryId,
-		type TrendId
+		type CategoryId
 	} from '#lib/data/elements.js';
-	import ElementTile from '#lib/components/ElementTile.svelte';
-	import ElementPreview from '#lib/components/ElementPreview.svelte';
-	import ElectronConfigurationDialog from '#lib/components/ElectronConfigurationDialog.svelte';
-	import MassAddition from '#lib/components/MassAddition.svelte';
-	import Icon from '#lib/components/Icon.svelte';
-	import PeriodicTable from '#lib/components/PeriodicTable.svelte';
-	import LayoutSwitch from '#lib/components/LayoutSwitch.svelte';
-	import { exploreUrl, VIEW_DEFAULTS, readExploreView } from '#lib/view-state.js';
+	import ElementTile from '#lib/components/table/ElementTile.svelte';
+	import ElementPreview from '#lib/components/table/ElementPreview.svelte';
+	import ElectronConfigurationDialog from '#lib/components/configuration/ElectronConfigurationDialog.svelte';
+	import MassAddition from '#lib/components/calculator/MassAddition.svelte';
+	import Icon from '#lib/components/shared/Icon.svelte';
+	import PeriodicTable from '#lib/components/table/PeriodicTable.svelte';
+	import LayoutSwitch from '#lib/components/table/LayoutSwitch.svelte';
+	import {
+		exploreUrl,
+		VIEW_DEFAULTS,
+		readExploreView,
+		type ExploreDisplay
+	} from '#lib/app/view-state.js';
 	import { calculateElementSelection } from '#lib/chemistry/element-selection.js';
-	import { createViewLinkWriter } from '#lib/ui/view-link.js';
-	import ElementSearch from '#lib/components/ElementSearch.svelte';
-	import TemperatureControls from '#lib/components/TemperatureControls.svelte';
-	import { isFocusAvailable, restoreFocus } from '#lib/ui/focus.js';
+	import { createViewLinkWriter } from '#lib/app/view-link.js';
+	import ElementSearch from '#lib/components/table/ElementSearch.svelte';
+	import TemperatureControls from '#lib/components/table/TemperatureControls.svelte';
+	import { isFocusAvailable, restoreFocus } from '#lib/components/shared/focus.js';
 
 	const DEFAULT_TEMPERATURE = VIEW_DEFAULTS.explore.temperature;
 	let linkNotice = $state('');
@@ -36,7 +40,7 @@
 	onDestroy(writeViewLink.dispose);
 
 	let selectedFamilies = $state<CategoryId[]>([...VIEW_DEFAULTS.explore.families]);
-	let display = $state<'families' | 'phase' | TrendId>(VIEW_DEFAULTS.explore.display);
+	let display = $state<ExploreDisplay>(VIEW_DEFAULTS.explore.display);
 	let temperature = $state(DEFAULT_TEMPERATURE);
 	let selected = $state<Element | null>(getElement(VIEW_DEFAULTS.explore.element ?? '') ?? null);
 	let hovered = $state<Element | null>(null);
@@ -79,8 +83,6 @@
 		selected = getElement(view.element ?? '') ?? null;
 	});
 	function update() {
-		// Serialize the whole local view: goto resolves asynchronously, so a second
-		// event may run before effectiveUrl contains the previous event's patch.
 		void writeViewLink(
 			exploreUrl(effectiveUrl, {
 				element: selected ? String(selected.number) : null,
@@ -169,8 +171,6 @@
 <svelte:window
 	onfocusout={(event) => {
 		const next = event.relatedTarget;
-		// Keep the keyboard preview while its actions receive focus. Otherwise a
-		// pointer click on “Add H” could blur H and calculate carbon before click.
 		if (!(
 			next instanceof HTMLElement &&
 			next.closest('[data-element], .preview-actions, .quick-mass-add')
@@ -195,21 +195,31 @@
 		content="Explore all 118 chemical elements. Discover periodic trends, compare properties, and calculate molecular mass with Periodicity."
 	/></svelte:head
 >
-<div class="page-shell explore-page">
+<div class="page-shell pt-6 pb-7.5 max-lg:pt-4">
 	<p class="sr-only" role="status">{massAnnouncement}</p>
 	<p class="text-muted" role="status" hidden={!linkNotice}>{linkNotice}</p>
-	<div class="page-intro">
-		<h1 class="page-heading">The periodic table.</h1>
-		<div class="find">
+	<div
+		class="page-intro mb-4 items-center max-lg:mb-3 max-lg:flex-col max-lg:items-stretch max-lg:gap-3"
+	>
+		<h1 class="page-heading max-lg:text-[clamp(22px,4vw,30px)]">The periodic table.</h1>
+		<div class="flex flex-1 items-center justify-end gap-2.5">
 			<ElementSearch onchoose={locate} />
-			<div class="mobile-view">
+			<div class="hidden max-lg:block">
 				<LayoutSwitch value={mobileView} onchange={(value) => (mobileView = value)} />
 			</div>
 		</div>
 	</div>
-	<div class="table-toolbar">
-		<div class="display-field">
-			<label for="display">Color by</label><select
+	<div
+		class="flex items-center gap-3.5 border-b border-border pb-2.5 max-lg:grid max-lg:grid-cols-2 max-lg:gap-3 max-lg:border-0 max-lg:p-0"
+	>
+		<div
+			class="flex items-center gap-3 max-lg:flex max-lg:min-w-0 max-lg:flex-col max-lg:items-stretch max-lg:gap-[5px]"
+		>
+			<label
+				class="text-sm font-semibold whitespace-nowrap text-ink max-lg:text-label max-lg:font-medium max-lg:text-muted"
+				for="display">Color by</label
+			><select
+				class="min-h-12 min-w-55 border-2 border-accent bg-accent-soft px-3.5 py-2.5 text-base font-semibold transition-colors hover:bg-raised motion-reduce:transition-none max-lg:min-h-11 max-lg:w-full max-lg:min-w-0 max-lg:border max-lg:border-border max-lg:bg-surface max-lg:px-2 max-lg:py-0 max-lg:text-sm max-lg:font-medium"
 				id="display"
 				value={display}
 				onchange={(event) => changeDisplay(event.currentTarget.value as typeof display)}
@@ -219,8 +229,13 @@
 					>{/each}</select
 			>
 		</div>
-		<div class="mobile-family-filter">
-			<label for="mobile-family">Family</label><select
+		<div
+			class="hidden max-lg:flex max-lg:min-w-0 max-lg:flex-col max-lg:items-stretch max-lg:gap-[5px]"
+		>
+			<label class="max-lg:text-label max-lg:font-medium max-lg:text-muted" for="mobile-family"
+				>Family</label
+			><select
+				class="max-lg:min-h-11 max-lg:w-full max-lg:min-w-0 max-lg:border max-lg:border-border max-lg:bg-surface max-lg:px-2 max-lg:py-0 max-lg:text-sm max-lg:font-medium"
 				id="mobile-family"
 				value="summary"
 				onchange={(event) => {
@@ -240,7 +255,7 @@
 		</div>
 		<button
 			type="button"
-			class="button quick-mass-add"
+			class="button quick-mass-add w-42.5 flex-[0_0_170px] px-3 whitespace-nowrap max-lg:hidden"
 			bind:this={massAddButton}
 			aria-label={`Add ${preview.symbol} to mass, ${preview.name}`}
 			title="Add the previewed element, or right-click any element tile"
@@ -252,28 +267,36 @@
 	</div>
 	{#if trend}
 		{@const range = getTrendRange(trend.id)}
-		<div class="table-caption">
+		<div
+			class="heatmap-legend mt-2.5 flex flex-wrap items-center justify-end gap-x-4.5 gap-y-[5px] text-xs text-muted max-lg:justify-start max-lg:gap-x-3 max-lg:gap-y-[5px]"
+		>
 			<span>{trend.label} · {trend.unit}</span>
 			<span
-				class="heatmap-key"
-				style:--heatmap-color={display === 'electronAffinity' ? trend.color : 'var(--accent)'}
+				class="flex items-center gap-[5px]"
+				style:--heatmap-color={display === 'electronAffinity' ? trend.color : 'var(--color-accent)'}
 			>
-				{range.min}<i aria-hidden="true"></i>{range.max}
+				{range.min}<i
+					class="block h-2.5 w-20 rounded-xs border border-border [background:linear-gradient(90deg,var(--color-surface),color-mix(in_srgb,var(--heatmap-color)_30%,var(--color-surface)))]"
+					aria-hidden="true"
+				></i>{range.max}
 			</span>
-			<span class="missing-key">Unknown</span>
+			<span
+				class="flex items-center gap-1.5 before:box-content before:h-3 before:w-3.5 before:border before:border-dashed before:border-muted before:content-[''] before:[background:repeating-linear-gradient(135deg,transparent_0_4px,var(--color-border)_4px_5px)]"
+				>Unknown</span
+			>
 		</div>
 	{/if}
 	{#snippet mobileAdd()}
 		<button
 			type="button"
-			class="button quick-mass-add dock-add"
+			class="button quick-mass-add dock-add hidden w-42.5 flex-[0_0_170px] px-3 whitespace-nowrap max-lg:inline-flex max-lg:w-auto max-lg:min-w-0 max-lg:flex-1 max-lg:p-1.5 max-lg:text-xs"
 			bind:this={mobileAddButton}
 			aria-label={`Add ${preview.symbol} to mass, ${preview.name}`}
 			onclick={(event) => addToMass(preview, event.currentTarget)}
 			><Icon name="plus" size={16} />Add {preview.symbol} to mass</button
 		>
 	{/snippet}
-	<div class="periodic-workspace">
+	<div class="mt-3 max-lg:mt-4">
 		<PeriodicTable
 			bind:this={table}
 			{mobileView}
@@ -327,34 +350,56 @@
 			{/snippet}
 		</PeriodicTable>
 	</div>
-	<div class="legend-wrap">
-		<div class="legend-heading">
+	<div
+		class="mt-6 rounded-[9px] border border-border bg-surface px-5 pt-[17px] pb-[19px] max-lg:mt-5 max-lg:p-3.5"
+	>
+		<div class="mb-[9px] flex min-h-11 items-center justify-between text-2xs text-ink">
 			<span>Element families</span>{#if selectedFamilies.length > 0}<button
-					class="reset-filter"
+					class="flex min-h-11 items-center gap-[5px] border-0 bg-transparent p-0 text-2xs text-accent"
 					onclick={reset}><Icon name="reset" size={13} />Reset filters</button
-				>{:else}<span class="legend-tip">Select families to highlight; click again to deselect</span
+				>{:else}<span class="text-muted max-lg:hidden"
+					>Select families to highlight; click again to deselect</span
 				>{/if}
 		</div>
-		<div class="family-legend" aria-label="Filter by element family">
+		<div
+			class="family-legend flex flex-wrap gap-x-4 gap-y-1 max-lg:gap-x-4 max-lg:gap-y-0"
+			aria-label="Filter by element family"
+		>
 			{#each categories as family}<button
-					class:active={selectedFamilies.includes(family.id)}
-					class:muted={selectedFamilies.length > 0 && !selectedFamilies.includes(family.id)}
-					style={`--family-color:${family.color}`}
+					class="group/family flex min-h-11 items-center gap-1.5 border-0 bg-transparent px-0.5 py-[5px] text-2xs font-medium text-(--family-color) transition-opacity hover:underline hover:underline-offset-4 hover:opacity-100 data-[muted=true]:opacity-50 motion-reduce:transition-none max-lg:text-xs"
+					data-muted={selectedFamilies.length > 0 && !selectedFamilies.includes(family.id)}
+					style:--family-color={family.color}
 					aria-pressed={selectedFamilies.includes(family.id)}
 					onclick={() => filterFamily(family.id)}
-					><span class="family-marker" aria-hidden="true"><Icon name="check" size={11} /></span
+					><span
+						class="grid h-[13px] w-[13px] shrink-0 place-items-center rounded-xs bg-current"
+						aria-hidden="true"
+						><Icon
+							class="invisible text-canvas group-aria-pressed/family:visible"
+							name="check"
+							size={11}
+						/></span
 					>{family.label}</button
 				>{/each}
 		</div>
 	</div>
-	<div class="explore-bottom">
-		<div>
-			<span class="sample-cell">6 <b>C</b></span>
-			<p>
-				<span>Select to lock, Esc to unlock. Right-click or Shift+Enter to add to mass.</span>
+	<div
+		class="flex items-center justify-between gap-5 px-0.5 pt-6 pb-0 max-lg:items-start max-lg:gap-3"
+	>
+		<div class="flex items-center gap-3">
+			<span class="h-9 w-8 rounded-sm border border-border px-[5px] py-0.5 text-[8px] text-muted"
+				>6 <b class="block text-center font-display text-[15px] leading-[1.1] text-ink">C</b></span
+			>
+			<p class="flex flex-col gap-[3px] text-2xs">
+				<span class="text-muted"
+					>Select to lock, Esc to unlock. Right-click or Shift+Enter to add to mass.</span
+				>
 			</p>
 		</div>
-		<a href="/trends/">Discover the patterns <Icon name="arrow-right" size={17} /></a>
+		<a
+			class="flex min-h-11 items-center gap-2.5 text-xs text-accent max-lg:max-w-30 max-lg:text-2xs"
+			href="/trends/">Discover the patterns <Icon name="arrow-right" size={17} /></a
+		>
 	</div>
 </div>
 
@@ -365,322 +410,3 @@
 		onclose={() => (configurationElement = null)}
 	/>
 {/if}
-
-<style>
-	.explore-page {
-		padding-block: 24px 30px;
-	}
-	.page-intro {
-		align-items: center;
-		margin-bottom: 16px;
-	}
-	.find {
-		display: flex;
-		gap: 10px;
-		align-items: center;
-		justify-content: flex-end;
-		flex: 1;
-	}
-	.table-toolbar {
-		display: flex;
-		align-items: center;
-		gap: 14px;
-		padding-bottom: 10px;
-		border-bottom: 1px solid var(--border);
-	}
-	.display-field {
-		display: flex;
-		gap: 12px;
-		align-items: center;
-	}
-	.quick-mass-add {
-		white-space: nowrap;
-		width: 170px;
-		flex: 0 0 170px;
-		padding-inline: 12px;
-	}
-	.display-field label {
-		font-size: 14px;
-		font-weight: 600;
-		color: var(--text);
-		white-space: nowrap;
-	}
-	.display-field select {
-		font-size: 16px;
-		font-weight: 600;
-		min-width: 220px;
-		min-height: 48px;
-		padding: 10px 14px;
-		border: 2px solid var(--accent);
-		background: var(--accent-soft);
-		transition: background var(--motion-fast);
-	}
-	.display-field select:hover {
-		background: var(--surface-raised);
-	}
-	.mobile-view {
-		display: none;
-	}
-	.table-caption,
-	.heatmap-key,
-	.missing-key {
-		display: flex;
-		align-items: center;
-	}
-	.table-caption {
-		flex-wrap: wrap;
-		gap: 5px 18px;
-		justify-content: flex-end;
-		color: var(--muted);
-		font-size: 12px;
-		margin: 10px 0 0;
-	}
-	.missing-key {
-		gap: 6px;
-	}
-	.missing-key::before {
-		content: '';
-		width: 14px;
-		height: 12px;
-		border: 1px dashed var(--muted);
-		background: repeating-linear-gradient(135deg, transparent 0 4px, var(--border) 4px 5px);
-	}
-	.periodic-workspace {
-		margin-top: 12px;
-	}
-	.dock-add {
-		display: none;
-	}
-	.heatmap-key {
-		gap: 5px;
-	}
-	.heatmap-key i {
-		border: 1px solid var(--border);
-		display: block;
-		width: 80px;
-		height: 10px;
-		background: linear-gradient(
-			90deg,
-			var(--surface),
-			color-mix(in srgb, var(--heatmap-color) 30%, var(--surface))
-		);
-		border-radius: 2px;
-	}
-	.legend-wrap {
-		margin-top: 24px;
-		padding: 17px 20px 19px;
-		background: var(--surface);
-		border: 1px solid var(--border);
-		border-radius: 9px;
-	}
-	.legend-heading {
-		display: flex;
-		justify-content: space-between;
-		color: var(--text);
-		font-size: 11px;
-		margin-bottom: 9px;
-		min-height: 44px;
-		align-items: center;
-	}
-	.legend-tip {
-		color: var(--muted);
-	}
-	.family-legend {
-		display: flex;
-		flex-wrap: wrap;
-		column-gap: 16px;
-		row-gap: 4px;
-	}
-	.family-legend button {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		padding: 5px 2px;
-		min-height: 44px;
-		background: transparent;
-		border: 0;
-		color: var(--family-color);
-		font-size: 11px;
-		font-weight: 500;
-		transition: opacity var(--motion-fast);
-	}
-	.family-marker {
-		width: 13px;
-		height: 13px;
-		flex-shrink: 0;
-		display: grid;
-		place-items: center;
-		border-radius: 2px;
-		background: currentColor;
-	}
-	.family-marker :global(svg) {
-		color: var(--bg);
-		visibility: hidden;
-	}
-	.family-legend button.active .family-marker :global(svg) {
-		visibility: visible;
-	}
-	.family-legend button.muted {
-		opacity: 0.5;
-	}
-	.family-legend button:hover {
-		opacity: 1;
-		text-decoration: underline;
-		text-underline-offset: 4px;
-	}
-	.reset-filter {
-		min-height: 44px;
-		color: var(--accent);
-		border: 0;
-		background: transparent;
-		padding: 0;
-		display: flex;
-		align-items: center;
-		gap: 5px;
-		font-size: 11px;
-	}
-	.explore-bottom {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 20px;
-		padding: 24px 2px 0;
-	}
-	.explore-bottom > div {
-		display: flex;
-		gap: 12px;
-		align-items: center;
-	}
-	.sample-cell {
-		font-size: 8px;
-		height: 36px;
-		width: 32px;
-		border: 1px solid var(--border);
-		border-radius: 4px;
-		padding: 2px 5px;
-		color: var(--muted);
-	}
-	.sample-cell b {
-		font-family: var(--font-display);
-		display: block;
-		text-align: center;
-		font-size: 15px;
-		line-height: 1.1;
-		color: var(--text);
-	}
-	.explore-bottom p {
-		display: flex;
-		flex-direction: column;
-		gap: 3px;
-		font-size: 11px;
-	}
-
-	.explore-bottom p span {
-		color: var(--muted);
-	}
-	.explore-bottom > a {
-		color: var(--accent);
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		font-size: 12px;
-		min-height: 44px;
-	}
-	.mobile-family-filter {
-		display: none;
-	}
-	@media (max-width: 1000px) {
-		.explore-page {
-			padding-top: 16px;
-		}
-		.page-intro {
-			flex-direction: column;
-			align-items: stretch;
-			gap: 12px;
-			margin-bottom: 12px;
-		}
-		.page-heading {
-			font-size: clamp(22px, 4vw, 30px);
-		}
-		.mobile-view {
-			display: block;
-		}
-		.table-toolbar {
-			display: grid;
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-			gap: 12px;
-			padding: 0;
-			border: 0;
-		}
-		.display-field,
-		.mobile-family-filter {
-			display: flex;
-			flex-direction: column;
-			align-items: stretch;
-			gap: 5px;
-			min-width: 0;
-		}
-		.display-field label,
-		.mobile-family-filter label {
-			font-size: 13px;
-			color: var(--muted);
-			font-weight: 500;
-		}
-		.display-field select,
-		.mobile-family-filter select {
-			background: var(--surface);
-			border: 1px solid var(--border);
-			font-size: 14px;
-			font-weight: 500;
-			min-height: 44px;
-			min-width: 0;
-			width: 100%;
-			padding: 0 8px;
-		}
-		.quick-mass-add {
-			display: none;
-		}
-		.dock-add {
-			display: inline-flex;
-			flex: 1;
-			width: auto;
-			min-width: 0;
-			padding: 6px;
-			font-size: 12px;
-		}
-		.table-caption {
-			justify-content: flex-start;
-			gap: 5px 12px;
-		}
-		.periodic-workspace {
-			margin-top: 16px;
-		}
-		:global(html:has(.explore-page .mobile-visible)) {
-			scroll-padding-bottom: min(50dvh, 288px);
-		}
-		:global(body:has(.explore-page .mobile-visible)) {
-			padding-bottom: min(50dvh, 288px);
-		}
-		.legend-wrap {
-			margin-top: 20px;
-			padding: 14px;
-		}
-		.family-legend {
-			gap: 0 16px;
-		}
-		.family-legend button {
-			font-size: 12px;
-		}
-		.legend-tip {
-			display: none;
-		}
-		.explore-bottom {
-			align-items: flex-start;
-			gap: 12px;
-		}
-		.explore-bottom > a {
-			max-width: 120px;
-			font-size: 11px;
-		}
-	}
-</style>

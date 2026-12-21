@@ -14,9 +14,9 @@ afterEach(async () => {
 async function fixture() {
 	const root = await mkdtemp(join(tmpdir(), 'periodicity-template-'));
 	roots.push(root);
-	await mkdir(join(root, 'src/lib'), { recursive: true });
-	await writeFile(join(root, 'src/app.html'), '<head><!-- periodicity:bootstrap --></head>');
-	await writeFile(join(root, 'src/lib/bootstrap.ts'), 'globalThis.fixtureReady = true;');
+	await mkdir(join(root, 'src/lib/app'), { recursive: true });
+	await writeFile(join(root, 'src/app.html'), '<head>%sveltekit.head%</head>');
+	await writeFile(join(root, 'src/lib/app/bootstrap.ts'), 'globalThis.fixtureReady = true;');
 	return root;
 }
 
@@ -25,8 +25,7 @@ describe('generated application template lifecycle', () => {
 		const root = await fixture();
 		const output = await generateAppTemplate(root);
 		const before = await readFile(output, 'utf8');
-		expect(before).toContain('<script>');
-		expect(before).not.toContain('<!-- periodicity:bootstrap -->');
+		expect(before).toMatch(/<script>.+<\/script>\s*%sveltekit\.head%/s);
 		await utimes(output, new Date('2020-01-01'), new Date('2020-01-01'));
 		const timestamp = (await stat(output)).mtimeMs;
 		await generateAppTemplate(root);
@@ -38,7 +37,7 @@ describe('generated application template lifecycle', () => {
 		const root = await fixture();
 		const output = await generateAppTemplate(root);
 		const previous = await readFile(output, 'utf8');
-		await writeFile(join(root, 'src/lib/bootstrap.ts'), 'globalThis.fixtureReady = false;');
+		await writeFile(join(root, 'src/lib/app/bootstrap.ts'), 'globalThis.fixtureReady = false;');
 		const controller = new AbortController();
 		const pending = generateAppTemplate(root, controller.signal);
 		controller.abort();
@@ -81,12 +80,10 @@ describe('generated application template lifecycle', () => {
 		await configure.call({} as never, server as unknown as ViteDevServer);
 		watcher.emit('change', join(root, 'src/app.html'));
 		await started;
-		watcher.emit('change', join(root, 'src/lib/bootstrap.ts'));
+		watcher.emit('change', join(root, 'src/lib/app/bootstrap.ts'));
 		httpServer.emit('close');
 		expect(signal?.aborted).toBe(true);
 		release();
-		// All queued operations use resolved mock Promises: an event-loop barrier,
-		// not a timing-dependent sleep, drains their microtask chain.
 		await new Promise<void>((resolve) => setImmediate(resolve));
 		expect(calls).toBe(1);
 		expect(reloads).toEqual([]);
@@ -112,9 +109,9 @@ describe('generated application template lifecycle', () => {
 		const failed = once(outcomes, 'result');
 		watcher.emit('change', join(root, 'src/app.html'));
 		expect((await failed)[0]).toContain('bootstrap marker is missing');
-		await writeFile(join(root, 'src/app.html'), '<head><!-- periodicity:bootstrap --></head>');
+		await writeFile(join(root, 'src/app.html'), '<head>%sveltekit.head%</head>');
 		const recovered = once(outcomes, 'result');
-		watcher.emit('change', join(root, 'src/lib/bootstrap.ts'));
+		watcher.emit('change', join(root, 'src/lib/app/bootstrap.ts'));
 		expect((await recovered)[0]).toEqual({ type: 'full-reload' });
 		expect(await readFile(join(root, '.svelte-kit/generated/app.html'), 'utf8')).toContain(
 			'fixtureReady'

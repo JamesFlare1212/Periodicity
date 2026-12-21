@@ -1,7 +1,6 @@
 import { getElement, type Element } from '#lib/data/elements.js';
-import type { ConfigurationView } from '#lib/view-state.js';
 
-export { normalizeConfigurationView, type ConfigurationView } from '#lib/view-state.js';
+export type ConfigurationView = 'full' | 'short' | 'shell';
 
 export interface Orbital {
 	n: number;
@@ -37,7 +36,6 @@ export function orbitalNotation(orbital: Orbital): string {
 	return `${orbital.n}${orbital.subshell}${orbital.electrons}`;
 }
 
-/** Compare occupancies by orbital identity, treating absent orbitals as empty. */
 export function getDifferingOrbitals(results: ConfigurationResult[]): Set<string> {
 	const occupancies = results
 		.filter((result) => result.status === 'available')
@@ -56,7 +54,6 @@ export function getDifferingOrbitals(results: ConfigurationResult[]): Set<string
 	return differences;
 }
 
-/** Expand recorded cores, without assigning new occupancies or reordering the source. */
 export function expandElectronConfiguration(
 	configuration: string,
 	resolveCore: CoreResolver = resolveReferenceCore,

@@ -330,15 +330,18 @@ test('saved light appearance synchronizes browser color before hydration and aft
 	await page.route('**/_app/**/*.js', (route) => route.abort());
 	await page.goto('/?element=118', { waitUntil: 'domcontentloaded' });
 	await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+	await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(245, 247, 250)');
 	await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#f5f7fa');
 	await page.unroute('**/_app/**/*.js');
 	await page.reload();
 	await ready(page);
 	await page.getByRole('button', { name: 'Switch to dark appearance' }).click();
 	await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+	await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(16, 21, 30)');
 	await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#10151e');
 	await page.getByRole('button', { name: 'Switch to light appearance' }).click();
 	await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+	await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(245, 247, 250)');
 	await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#f5f7fa');
 	await ready(page);
 });

@@ -1,6 +1,5 @@
 import { calculateMolarMass, type FormulaElement, type MolarMassResult } from './formula.js';
 
-/** Combine repeated atoms while retaining the order in which elements were first added. */
 export function calculateElementSelection(
 	selection: readonly FormulaElement[]
 ): MolarMassResult | null {

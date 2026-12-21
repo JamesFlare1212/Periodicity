@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en" class="scheme-dark data-[theme=light]:scheme-light">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Electron configuration · Periodicity prototype</title>
+		<link rel="stylesheet" href="./styles.css" />
+	</head>
+	<body
+		class="bg-canvas font-sans text-[15px] leading-[1.6] text-ink has-[dialog[open]]:overflow-hidden"
+	>
+		<header
+			class="mx-auto flex max-w-[1240px] items-center justify-between gap-5 border-b border-border px-8 py-5.5 max-md:p-4"
+		>
+			<div class="font-display text-2xl leading-[normal] font-medium tracking-[-1px]">
+				Periodicity
+			</div>
+			<div class="flex items-center gap-4">
+				<span class="text-xs text-muted max-md:hidden">Design prototype</span
+				><button id="theme" aria-label="Switch to light appearance">Light mode</button>
+			</div>
+		</header>
+		<main class="mx-auto max-w-[1120px] px-8 py-9 max-md:px-4 max-md:py-6.5">
+			<div
+				class="mb-6.5 flex items-center justify-between gap-6 max-md:flex-col max-md:items-stretch max-md:gap-4.5"
+			>
+				<div>
+					<h1 class="text-[32px] tracking-[-1px] max-md:text-[28px]">
+						Full electron configuration
+					</h1>
+					<p class="mt-2 max-w-[65ch] text-muted">
+						Expand the noble-gas core or inspect the configuration by shell.
+					</p>
+				</div>
+				<label class="flex min-w-[185px] flex-col gap-1.5 text-xs text-muted" for="element"
+					>Explore an element<select class="max-w-full text-sm text-ink" id="element"></select
+				></label>
+			</div>
+			<div class="grid grid-cols-[300px_minmax(0,1fr)] gap-6 max-md:grid-cols-1">
+				<section
+					class="self-start rounded-xl border border-border bg-surface p-6 max-md:p-5"
+					aria-labelledby="preview-title"
+				>
+					<p class="mb-5 text-xs text-muted max-md:mb-3">Periodic table preview</p>
+					<div
+						class="max-md:grid max-md:grid-cols-[90px_minmax(0,1fr)] max-md:items-center max-md:gap-4.5"
+					>
+						<div
+							class="mb-4.5 flex h-30.5 w-26.5 flex-col rounded-lg border border-(--family) bg-(--family-bg) px-3 py-2 text-(--family) max-md:m-0 max-md:h-27 max-md:w-22.5"
+						>
+							<small class="text-xs" id="number"></small
+							><span
+								class="font-display text-[62px] leading-[1.1] font-medium tracking-[-3px] max-md:text-[52px]"
+								id="symbol"
+							></span
+							><small class="text-xs" id="mass"></small>
+						</div>
+						<div>
+							<h2 class="text-[25px]" id="preview-title"></h2>
+							<p class="mt-2 text-label text-muted" id="description"></p>
+						</div>
+					</div>
+					<div class="mt-5 border-t border-border pt-4">
+						<p class="text-xs text-muted">Electron configuration</p>
+						<div
+							class="mt-1.5 mb-3 font-display text-xl leading-[1.8] font-medium"
+							id="short-preview"
+						></div>
+						<button class="w-full bg-transparent text-(--family)" id="open">
+							Full configuration
+						</button>
+					</div>
+					<p class="mt-4.5 text-xs text-muted max-md:mt-3">
+						A quick look opens over the table, keeping your place.
+					</p>
+				</section>
+				<section
+					class="min-w-0 rounded-xl border border-border bg-surface p-7 max-md:p-5"
+					aria-labelledby="viewer-title"
+				>
+					<h2 class="text-2xl tracking-[-0.5px]" id="viewer-title">Electron configuration</h2>
+					<p class="mt-1.5 mb-6 text-label text-muted">
+						The complete arrangement, with the core expanded.
+					</p>
+					<div id="detail-viewer"></div>
+					<div class="mt-6 border-t border-border pt-5 text-label text-muted [&_h3]:text-ink">
+						<h3 class="mb-3 text-base">Reading the notation</h3>
+						<p>
+							<span
+								class="mr-2.5 inline-block font-display text-[23px] leading-[normal] font-medium text-(--family)"
+								aria-hidden="true"
+								>3d<sup>6</sup></span
+							>3 is the shell, d is the subshell, and the superscript counts its electrons.
+						</p>
+					</div>
+				</section>
+			</div>
+			<footer
+				class="flex justify-between gap-4 pt-6 text-xs text-muted max-md:flex-col max-md:gap-1"
+			>
+				<span>Reference data from the existing Periodicity dataset.</span
+				><span>Interactive proposal · Application integration pending</span>
+			</footer>
+		</main>
+		<dialog
+			class="m-auto max-h-[85dvh] w-[min(640px,calc(100%_-_32px))] overflow-auto rounded-[14px] border border-border bg-surface p-7 text-ink backdrop:bg-black/65 max-md:mx-0 max-md:mb-0 max-md:w-full max-md:rounded-t-2xl max-md:rounded-b-none max-md:p-5"
+			id="quick"
+			aria-labelledby="dialog-title"
+		>
+			<div class="mb-6 flex items-center justify-between gap-4">
+				<div>
+					<h2 class="text-[22px]" id="dialog-title"></h2>
+					<p class="text-xs text-muted">Electron configuration</p>
+				</div>
+				<button id="close" autofocus>Close</button>
+			</div>
+			<div id="quick-viewer"></div>
+			<p class="mt-5.5 text-xs text-muted">Close to return to your place in the periodic table.</p>
+		</dialog>
+		<div id="notice" class="sr-only" role="status" aria-live="polite"></div>
+		<template id="viewer-template"
+			><div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+				<div
+					class="flex gap-1 rounded-[9px] border border-border bg-canvas p-1"
+					role="group"
+					aria-label="Configuration view"
+				>
+					<button
+						class="rounded-[5px] border-transparent bg-transparent px-3 py-[5px] text-label text-muted aria-pressed:border-border aria-pressed:bg-raised aria-pressed:text-ink"
+						data-view="short"
+						aria-pressed="false"
+					>
+						Short</button
+					><button
+						class="rounded-[5px] border-transparent bg-transparent px-3 py-[5px] text-label text-muted aria-pressed:border-border aria-pressed:bg-raised aria-pressed:text-ink"
+						data-view="full"
+						aria-pressed="true"
+					>
+						Full</button
+					><button
+						class="rounded-[5px] border-transparent bg-transparent px-3 py-[5px] text-label text-muted aria-pressed:border-border aria-pressed:bg-raised aria-pressed:text-ink"
+						data-view="shell"
+						aria-pressed="false"
+					>
+						By shell
+					</button>
+				</div>
+				<button class="copy flex items-center gap-2 bg-transparent text-label">
+					<svg
+						class="size-4"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="1.6"
+						aria-hidden="true"
+					>
+						<rect x="8" y="8" width="12" height="12" rx="2" />
+						<path d="M15 8V4H4v11h4" /></svg
+					><span>Copy</span>
+				</button>
+			</div>
+			<div class="rounded-lg bg-raised px-6 py-5.5 max-md:p-4.5">
+				<p class="view-label mb-3.5 text-xs text-muted"></p>
+				<div class="content"></div>
+				<p class="explanation mt-4.5 text-label leading-[1.7] text-muted"></p>
+			</div>
+			<div class="summary flex flex-wrap justify-between gap-3 pt-4.5 text-xs text-muted"></div>
+			<p class="copy-feedback mt-2.5 text-xs text-muted" role="status"></p
+		></template>
+		<template id="configuration-line">
+			<div
+				class="flex flex-wrap gap-x-3.5 gap-y-2 font-display text-[28px] leading-[1.6] font-medium max-md:gap-x-3 max-md:gap-y-[7px] max-md:text-[22px]"
+			></div>
+		</template>
+		<template id="shell-row">
+			<div
+				class="grid grid-cols-[52px_minmax(0,1fr)_65px] items-baseline gap-3 border-b border-border py-3 first:pt-0 last:border-0 last:pb-0 max-md:grid-cols-[42px_minmax(0,1fr)] max-md:gap-2"
+			>
+				<span class="shell-number text-label text-muted"></span>
+				<div
+					class="orbitals flex flex-wrap gap-x-3 gap-y-1 font-display text-[21px] leading-[1.6] font-medium max-md:gap-y-[7px] max-md:text-xl"
+				></div>
+				<span
+					class="text-right text-label tabular-nums max-md:col-start-2 max-md:text-left max-md:text-muted"
+					><span class="electron-count"></span> e<sup>−</sup></span
+				>
+			</div>
+		</template>
+		<template id="orbital">
+			<span class="whitespace-nowrap text-(--family) data-core:text-ink"
+				><span aria-hidden="true"></span><span class="sr-only"></span
+			></span>
+		</template>
+		<script type="module" src="./viewer.ts"></script>
+	</body>
+</html>

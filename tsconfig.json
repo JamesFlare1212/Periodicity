@@ -1,6 +1,6 @@
 {
 	"extends": "$app/tsconfig",
-	"include": ["src", "test", "*"],
+	"include": ["src", "scripts", "e2e", "*.ts", "docs/design/prototype/*.ts"],
 	"exclude": ["src/service-worker", "node_modules", "build", "dist"],
 	"compilerOptions": {
 		"allowJs": true,

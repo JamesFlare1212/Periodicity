@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { getElement } from '../data/elements';
-import { calculateElementSelection } from './element-selection';
+import { getElement } from '#lib/data/elements.js';
+import { calculateElementSelection } from './element-selection.js';
 
 describe('periodic table mass addition', () => {
 	test('reproduces the original Cr2MnFe2 calculation', () => {

@@ -3,5 +3,5 @@ node_modules
 build
 dist
 bun.lock
-src/lib/data/*.json
-screenshots
+src/lib/data/**/*.json
+docs/screenshots

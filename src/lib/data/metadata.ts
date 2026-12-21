@@ -20,11 +20,17 @@ const categoryLabels: Array<[CategoryId, string]> = [
 	['actinide', 'Actinides']
 ];
 
+export function categoryColors(id: string) {
+	return {
+		color: `var(--color-category-${id})`,
+		background: `var(--color-category-${id}-bg)`
+	};
+}
+
 export const categories: Category[] = categoryLabels.map(([id, label]) => ({
 	id,
 	label,
-	color: `var(--category-${id})`,
-	background: `var(--category-${id}-bg)`
+	...categoryColors(id)
 }));
 
 export const categoryById = Object.fromEntries(
@@ -60,21 +66,21 @@ export const trendDefinitions: TrendDefinition[] = [
 		label: 'Electronegativity',
 		unit: 'Pauling scale',
 		description: 'How strongly an atom attracts electrons in a chemical bond.',
-		color: 'var(--trend-electronegativity)'
+		color: 'var(--color-trend-electronegativity)'
 	},
 	{
 		id: 'atomicRadius',
 		label: 'Atomic radius',
 		unit: 'pm',
 		description: 'The source’s covalent radius, an estimate of atomic size.',
-		color: 'var(--trend-atomic-radius)'
+		color: 'var(--color-trend-atomic-radius)'
 	},
 	{
 		id: 'ionizationEnergy',
 		label: 'Ionization energy',
 		unit: 'kJ/mol',
 		description: 'Energy needed to remove the first electron from a gaseous atom.',
-		color: 'var(--trend-ionization-energy)'
+		color: 'var(--color-trend-ionization-energy)'
 	},
 	{
 		id: 'electronAffinity',
@@ -82,32 +88,31 @@ export const trendDefinitions: TrendDefinition[] = [
 		unit: 'kJ/mol',
 		description:
 			'Energy released when a gaseous atom gains an electron. Higher values mean more energy released.',
-		color: 'var(--trend-electron-affinity)'
+		color: 'var(--color-trend-electron-affinity)'
 	},
 	{
 		id: 'density',
 		label: 'Density',
 		unit: 'g/cm³',
 		description: 'Mass per unit volume at the source’s standard conditions.',
-		color: 'var(--trend-density)'
+		color: 'var(--color-trend-density)'
 	},
 	{
 		id: 'meltingPoint',
 		label: 'Melting point',
 		unit: 'K',
 		description: 'Recorded transition temperature from solid to liquid; some elements sublime.',
-		color: 'var(--trend-melting-point)'
+		color: 'var(--color-trend-melting-point)'
 	},
 	{
 		id: 'atomicMass',
 		label: 'Atomic mass',
 		unit: 'u',
 		description: 'Standard atomic weight or a representative isotope mass number.',
-		color: 'var(--trend-atomic-mass)'
+		color: 'var(--color-trend-atomic-mass)'
 	}
 ];
 
-/** The six measured properties offered by trend exploration and element detail. */
 export const availableTrends = trendDefinitions.filter((trend) => trend.id !== 'atomicMass');
 
 export const trendById = Object.fromEntries(

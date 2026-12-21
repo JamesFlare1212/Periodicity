@@ -1,5 +1,5 @@
-import runtimeElements from './elements.generated.json';
-import { formatNumber } from '../format.js';
+import runtimeElements from '#lib/data/generated/elements.generated.json' with { type: 'json' };
+import { formatNumber } from './format.js';
 import { categories, categoryById, trendDefinitions, type TrendId } from './metadata.js';
 import type { Element, Phase } from './types.js';
 
@@ -16,7 +16,6 @@ export {
 	type TrendId
 } from './metadata.js';
 
-/** Precomputed data: reference conversion runs only in the generation tool and tests. */
 export const elements: Element[] = runtimeElements as Element[];
 
 const elementByNumber = new Map(elements.map((element) => [element.number, element]));
@@ -31,7 +30,6 @@ const nameAliases: Record<string, number> = {
 	caesium: 55
 };
 
-/** Case-insensitive exact lookup. Partial matching belongs to searchElements. */
 export function getElement(identifier: number | string): Element | undefined {
 	if (typeof identifier === 'number') return elementByNumber.get(identifier);
 	const query = identifier.trim().toLowerCase();
@@ -44,7 +42,6 @@ export function getElement(identifier: number | string): Element | undefined {
 	);
 }
 
-/** Rank exact matches first; multiple words narrow rather than widen the result. */
 export function searchElements(query: string): Element[] {
 	const normalized = query.trim().toLowerCase();
 	if (!normalized) return [...elements];
@@ -70,12 +67,6 @@ export function searchElements(query: string): Element[] {
 
 export const ROOM_TEMPERATURE = 298.15;
 
-/**
- * Educational phase estimate from the recorded transitions, at normal pressure.
- * It does not model allotropes, pressure changes, or plasma. A missing transition
- * is never treated as zero; uncertain temperature intervals return "unknown".
- * The source's inverted arsenic transition pair is treated as sublimation.
- */
 export function getPhaseAtTemperature(element: Element, kelvin: number): Phase {
 	if (!Number.isFinite(kelvin) || kelvin < 0) return 'unknown';
 	const { meltingPoint, boilingPoint } = element;
@@ -104,7 +95,6 @@ export function getTrendRange(trend: TrendId): { min: number; max: number } {
 	return { ...trendRanges[trend] };
 }
 
-/** Missing measurements remain null so the UI can distinguish them from zero. */
 export function normalizeTrendValue(element: Element, trend: TrendId): number | null {
 	const value = getTrendValue(element, trend);
 	if (value === null) return null;

@@ -33,12 +33,10 @@ export class FormulaError extends Error {
 
 const subscriptDigits = '₀₁₂₃₄₅₆₇₈₉';
 
-/** Normalize pasted chemical subscripts without changing case-sensitive symbols. */
 export function normalizeFormula(formula: string): string {
 	return formula.trim().replace(/[₀-₉]/g, (digit) => String(subscriptDigits.indexOf(digit)));
 }
 
-/** Parse neutral formulas, nested groups, and dot-separated hydrates. */
 export function parseFormula(
 	input: string,
 	dataset: readonly FormulaElement[]
@@ -226,7 +224,6 @@ export function calculateMolarMass(
 	};
 }
 
-/** Text fragments keep chemical subscripts semantic without injecting HTML. */
 export function formulaFragments(input: string): { text: string; subscript: boolean }[] {
 	const formula = normalizeFormula(input).replace(/\s+/g, '');
 	const fragments: { text: string; subscript: boolean }[] = [];

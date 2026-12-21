@@ -17,7 +17,6 @@ const projects = [...new Set((process.env.PERIODICITY_TEST_BROWSERS ?? 'chromium
 
 export default defineConfig({
 	testDir: './e2e',
-	// Bun owns *.test.ts; browser regressions run only with Playwright.
 	testMatch: '**/*.e2e.ts',
 	fullyParallel: true,
 	workers: process.env.CI ? 2 : undefined,
@@ -34,7 +33,6 @@ export default defineConfig({
 		: {
 				command: `bun run preview -- --host 127.0.0.1 --port ${port} --strictPort`,
 				url: baseURL,
-				// Never silently test an unrelated application already using this port.
 				reuseExistingServer: false,
 				timeout: 30000
 			}

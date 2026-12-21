@@ -1,0 +1,31 @@
+@import '@fontsource-variable/dm-sans';
+@import '@fontsource-variable/space-grotesk';
+@import 'tailwindcss' source(none);
+@import '../../../src/styles/theme.css';
+
+@source './index.html';
+@source './viewer.ts';
+
+@layer base {
+	h1,
+	h2,
+	h3 {
+		@apply font-display leading-tight font-medium;
+	}
+	button,
+	select {
+		@apply min-h-11 cursor-pointer rounded-lg border border-border bg-surface px-3.5 py-2 text-inherit;
+	}
+	button:hover {
+		@apply bg-raised;
+	}
+	button:disabled {
+		@apply cursor-not-allowed opacity-50;
+	}
+	:focus-visible {
+		@apply outline-3 outline-offset-4 outline-focus;
+	}
+	sup {
+		@apply static align-super text-[0.62em] leading-0;
+	}
+}
