@@ -1,4 +1,6 @@
-import masses from '#lib/data/generated/masses.generated.json' with { type: 'json' };
+import { elements as catalog } from './catalog.js';
+import previews from '#lib/data/generated/previews.generated.json' with { type: 'json' };
+import { masses } from '#lib/data/masses.js';
 import { describe, expect, test } from 'bun:test';
 import records from '#lib/data/reference/element-records.json' with { type: 'json' };
 import {
@@ -33,6 +35,23 @@ describe('preserved reference data', () => {
 		expect(
 			await Bun.file(new URL('./generated/elements.generated.json', import.meta.url)).text()
 		).toBe(serializeElements(records));
+	});
+
+	test('every catalog column and desktop preview matches its full element by atomic number', () => {
+		expect(catalog).toHaveLength(elements.length);
+		expect(previews).toHaveLength(elements.length);
+		for (const [i, element] of elements.entries()) {
+			expect(element).toMatchObject(catalog[i]);
+			expect(catalog[i].number).toBe(i + 1);
+			expect(catalog[i]).not.toHaveProperty('summary');
+			expect(catalog[i]).not.toHaveProperty('source');
+			expect(previews[i]).toBe(
+				element.summary
+					.split(/(?<=\.)\s+/)
+					.slice(0, 2)
+					.join(' ')
+			);
+		}
 	});
 
 	test('keeps reference-only records and conversion out of the browser bundle', async () => {
@@ -182,6 +201,21 @@ describe('temperature phase estimates', () => {
 });
 
 describe('trend data', () => {
+	test('formats the complete chart and heatmap dataset like the English number formatter', () => {
+		const standard = new Intl.NumberFormat('en', { maximumFractionDigits: 3 });
+		const precise = new Intl.NumberFormat('en', { maximumFractionDigits: 7 });
+		for (const item of elements) {
+			for (const { id } of trendDefinitions) {
+				const value = item[id];
+				const expected =
+					value === null
+						? 'Unknown'
+						: (value > 0 && value < 0.01 ? precise : standard).format(value);
+				expect(formatTrendValue(item, id)).toBe(expected);
+			}
+		}
+	});
+
 	test('shares the measured-property options without removing the atomic-mass heatmap', () => {
 		expect(availableTrends).toHaveLength(6);
 		expect(availableTrends.some((trend) => trend.id === 'atomicMass')).toBe(false);
@@ -228,4 +262,25 @@ test('the calculator includes every element and only the fields needed for compo
 			atomicMass
 		}))
 	);
+});
+
+test('search suggestions retain the full search ranking and never truncate a later table search', () => {
+	for (const query of [
+		'',
+		'  ',
+		'a',
+		'C',
+		'Si',
+		'0026',
+		'caesium',
+		'noble gas',
+		'halogen',
+		'ca e',
+		'unknown'
+	]) {
+		const all = searchElements(query);
+		for (const limit of [0, 1, 6, 118, Infinity])
+			expect(searchElements(query, limit)).toEqual(all.slice(0, limit));
+		expect(searchElements(query)).toEqual(all);
+	}
 });

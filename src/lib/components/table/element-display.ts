@@ -7,8 +7,9 @@ import {
 	normalizeTrendValue,
 	ROOM_TEMPERATURE,
 	trendById,
-	type Element
-} from '#lib/data/elements.js';
+	type Element,
+	type Phase
+} from '#lib/data/catalog.js';
 
 export interface ElementDisplayPresentation {
 	color: string;
@@ -22,7 +23,8 @@ export interface ElementDisplayPresentation {
 export function getElementDisplay(
 	element: Element,
 	display: ExploreDisplay,
-	temperature = ROOM_TEMPERATURE
+	temperature = ROOM_TEMPERATURE,
+	knownPhase?: Phase
 ): ElementDisplayPresentation {
 	if (display === 'families') {
 		const category = categoryById[element.category];
@@ -37,12 +39,12 @@ export function getElementDisplay(
 	}
 
 	if (display === 'phase') {
-		const { value: phase, label } = phaseReading(element, temperature);
+		const phase = knownPhase ?? getPhaseAtTemperature(element, temperature);
 		const color = `var(--color-phase-${phase})`;
 		return {
 			color,
 			background: `color-mix(in srgb, ${color} 12%, var(--color-surface))`,
-			label,
+			label: phaseLabel(temperature),
 			value: phase,
 			unit: '',
 			unknown: phase === 'unknown'
@@ -69,10 +71,14 @@ export function getElementDisplay(
 	};
 }
 
+function phaseLabel(temperature: number) {
+	return `Estimated at ${temperature} K`;
+}
+
 export function phaseReading(element: Element, temperature: number) {
 	return {
 		value: getPhaseAtTemperature(element, temperature),
-		label: `Estimated at ${temperature} K`
+		label: phaseLabel(temperature)
 	};
 }
 
@@ -81,4 +87,27 @@ export function compactMeasurement(value: string) {
 	if (number > 0 && number < 0.01 && value.length > 6)
 		return number.toExponential().replace('e-', 'e−');
 	return value;
+}
+
+export function tileLabel(
+	element: Element,
+	display: ExploreDisplay,
+	presentation: ElementDisplayPresentation,
+	selected: boolean
+) {
+	const metric =
+		display === 'families'
+			? `Atomic mass ${element.atomicMass}`
+			: display === 'phase'
+				? `State: ${presentation.value}`
+				: `${presentation.label}: ${presentation.value}${presentation.unit ? ' ' + presentation.unit : ''}`;
+	return `${element.number}. ${element.name}, ${element.symbol}. ${metric}. ${selected ? 'View element details' : 'Lock element preview'}. Right-click or Shift+Enter to add to molar mass`;
+}
+
+export function pickerLabel(element: Element, chosen: boolean) {
+	return `${element.number}. ${element.name}, ${element.symbol}. ${chosen ? 'Remove from comparison' : 'Add to comparison'}`;
+}
+
+export function pickerTitle(element: Element, unavailable: boolean) {
+	return `${element.name} (${element.symbol})${unavailable ? ' — remove an element to select this one' : ''}`;
 }

@@ -8,12 +8,12 @@
 
 [独立原型](prototype/index.html)的[交互脚本](prototype/viewer.ts)与应用共用 Tailwind 主题、本地字体、元素数据和电子排布计算模块。在仓库根目录执行 `bun run prototype:build`，然后打开 `docs/design/prototype/dist/index.html`。Vite 会将元素记录和交互代码打包成本地脚本，并生成独立样式文件。离线分发时请保留完整的 `dist` 目录。
 
-应用使用共用 Svelte 查看器。异步请求隔离、入口焦点恢复和回归测试约束见[开发状态指南](../development-state-machines.md)。原型的交互逻辑独立维护。
+应用使用共用 React 查看器。异步请求隔离、入口焦点恢复和回归测试约束见[开发状态指南](../development-state-machines.md)。原型的交互逻辑独立维护。
 
 ## 设计时的现状与依据
 
-- 设计前，`ElementPreview.svelte` 和元素详情页均只显示 `element.electronConfiguration` 简写，没有完整查看入口；当前已接入共用查看器。
-- `ElectronConfiguration.svelte` 已经将占据数显示为上标，可继续复用。
+- 设计前，`ElementPreview.tsx` 和元素详情页均只显示 `element.electronConfiguration` 简写，没有完整查看入口；当前已接入共用查看器。
+- `ElectronConfiguration.tsx` 已经将占据数显示为上标，可继续复用。
 - 首页预览占用周期表中部的固定空隙。长排布在这里直接展开会改变表格布局，因此使用弹层。
 - 原始数据全部 118 条均有电子排布。简写来自 properties，壳层数来自 general；两套历史数据需要分别校验，不能假设始终一致。
 
@@ -82,7 +82,7 @@ Full 视图保持源数据的轨道顺序。以 Fe 为例，显示 `1s² 2s² 2p
 
 [排布计算模块](../../src/lib/chemistry/electron-configuration.ts)导出 `ConfigurationResult`。排布可用时，结果包含简写、完整排布、轨道、各壳层电子数、核心信息和壳层核对结果。无法展开时保留原始简写及失败原因。应用和原型都通过 `configurationText` 生成复制文本。
 
-[排布查看器](../../src/lib/components/configuration/ElectronConfigurationViewer.svelte)管理视图选择和复制，[排布渲染器](../../src/lib/components/configuration/ElectronConfiguration.svelte)负责上标显示。[元素预览](../../src/lib/components/table/ElementPreview.svelte)提供入口，首页路由负责锁定元素和打开弹层，详情页直接嵌入查看器。
+[排布查看器](../../src/lib/components/configuration/ElectronConfigurationViewer.tsx)管理视图选择和复制，[排布渲染器](../../src/lib/components/configuration/ElectronConfiguration.tsx)负责上标显示。[元素预览](../../src/lib/components/table/ElementPreview.tsx)提供入口，首页路由负责锁定元素和打开弹层，详情页直接嵌入查看器。
 
 By shell 的数值从同一组展开后的轨道计算，保证展示内部一致。与现有 `element.shells` 不一致时，记录数据差异以供维护者复核，不静默修改原始参考数据，也不声称它们已经过科学更新。第一版不增加离子、激发态或轨道箱图。
 

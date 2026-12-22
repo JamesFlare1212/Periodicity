@@ -23,5 +23,5 @@ export function restoreFocus(
 }
 
 export function scrollRegion(label: string, tabbable = true) {
-	return { role: 'region' as const, 'aria-label': label, tabindex: tabbable ? 0 : -1 };
+	return { role: 'region' as const, 'aria-label': label, tabIndex: tabbable ? 0 : -1 };
 }

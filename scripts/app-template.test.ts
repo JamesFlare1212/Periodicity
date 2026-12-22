@@ -1,123 +1,98 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { EventEmitter, once } from 'node:events';
-import { mkdtemp, mkdir, readFile, readdir, rm, stat, utimes, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { ViteDevServer } from 'vite';
-import { appTemplatePlugin, generateAppTemplate } from './app-template.js';
+import { renderAppTemplate } from './app-template.js';
+import { matchPage } from '#lib/app/paths.js';
+import { paths, preloadsFor, prerender } from './prerender.js';
 
 const roots: string[] = [];
+const shell = await Bun.file('index.html').text();
+
 afterEach(async () => {
 	await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });
 
-async function fixture() {
+async function fixture(script: string) {
 	const root = await mkdtemp(join(tmpdir(), 'periodicity-template-'));
 	roots.push(root);
-	await mkdir(join(root, 'src/lib/app'), { recursive: true });
-	await writeFile(join(root, 'src/app.html'), '<head>%sveltekit.head%</head>');
-	await writeFile(join(root, 'src/lib/app/bootstrap.ts'), 'globalThis.fixtureReady = true;');
-	return root;
+	const entry = join(root, 'src/lib/app/bootstrap.ts');
+	await Bun.write(entry, script);
+	return { root, entry };
 }
 
-describe('generated application template lifecycle', () => {
-	test('an unchanged template is not rewritten', async () => {
-		const root = await fixture();
-		const output = await generateAppTemplate(root);
-		const before = await readFile(output, 'utf8');
-		expect(before).toMatch(/<script>.+<\/script>\s*%sveltekit\.head%/s);
-		await utimes(output, new Date('2020-01-01'), new Date('2020-01-01'));
-		const timestamp = (await stat(output)).mtimeMs;
-		await generateAppTemplate(root);
-		expect((await stat(output)).mtimeMs).toBe(timestamp);
-		expect(await readFile(output, 'utf8')).toBe(before);
-	});
-
-	test('aborting an in-flight render preserves the previously published template', async () => {
-		const root = await fixture();
-		const output = await generateAppTemplate(root);
-		const previous = await readFile(output, 'utf8');
-		await writeFile(join(root, 'src/lib/app/bootstrap.ts'), 'globalThis.fixtureReady = false;');
-		const controller = new AbortController();
-		const pending = generateAppTemplate(root, controller.signal);
-		controller.abort();
-		await expect(pending).rejects.toThrow();
-		expect(await readFile(output, 'utf8')).toBe(previous);
-		expect(await readdir(join(root, '.svelte-kit/generated'))).toEqual(['app.html']);
-	});
-
-	test('closing during a refresh aborts it and drops queued work without reloading', async () => {
-		const root = await fixture();
-		const watcher = Object.assign(new EventEmitter(), { add: (_paths: string[]) => {} });
-		const httpServer = new EventEmitter();
-		const reloads: unknown[] = [];
-		const errors: string[] = [];
-		const server = {
-			watcher,
-			httpServer,
-			ws: { send: (event: unknown) => reloads.push(event) },
-			config: { logger: { error: (message: string) => errors.push(message) } }
-		};
-		let calls = 0;
-		let start!: () => void;
-		let release!: () => void;
-		const started = new Promise<void>((resolve) => {
-			start = resolve;
-		});
-		const held = new Promise<void>((resolve) => {
-			release = resolve;
-		});
-		let signal: AbortSignal | undefined;
-		const configure = appTemplatePlugin(root, async (_root, pendingSignal) => {
-			calls++;
-			signal = pendingSignal;
-			start();
-			await held;
-			pendingSignal?.throwIfAborted();
-			return 'unused';
-		}).configureServer;
-		if (typeof configure !== 'function') throw new Error('Expected a server setup hook');
-		await configure.call({} as never, server as unknown as ViteDevServer);
-		watcher.emit('change', join(root, 'src/app.html'));
-		await started;
-		watcher.emit('change', join(root, 'src/lib/app/bootstrap.ts'));
-		httpServer.emit('close');
-		expect(signal?.aborted).toBe(true);
-		release();
-		await new Promise<void>((resolve) => setImmediate(resolve));
-		expect(calls).toBe(1);
-		expect(reloads).toEqual([]);
-		expect(errors).toEqual([]);
-		expect(watcher.listenerCount('change')).toBe(0);
-	});
-
-	test('a failed refresh does not poison the queue, and server shutdown removes its listener', async () => {
-		const root = await fixture();
-		const watcher = Object.assign(new EventEmitter(), { add: (_paths: string[]) => {} });
-		const httpServer = new EventEmitter();
-		const outcomes = new EventEmitter();
-		const server = {
-			watcher,
-			httpServer,
-			ws: { send: (event: unknown) => outcomes.emit('result', event) },
-			config: { logger: { error: (message: string) => outcomes.emit('result', message) } }
-		};
-		const configure = appTemplatePlugin(root).configureServer;
-		if (typeof configure !== 'function') throw new Error('Expected a server setup hook');
-		await configure.call({} as never, server as unknown as ViteDevServer);
-		await writeFile(join(root, 'src/app.html'), '<head>missing marker</head>');
-		const failed = once(outcomes, 'result');
-		watcher.emit('change', join(root, 'src/app.html'));
-		expect((await failed)[0]).toContain('bootstrap marker is missing');
-		await writeFile(join(root, 'src/app.html'), '<head>%sveltekit.head%</head>');
-		const recovered = once(outcomes, 'result');
-		watcher.emit('change', join(root, 'src/lib/app/bootstrap.ts'));
-		expect((await recovered)[0]).toEqual({ type: 'full-reload' });
-		expect(await readFile(join(root, '.svelte-kit/generated/app.html'), 'utf8')).toContain(
-			'fixtureReady'
+describe('application HTML and startup', () => {
+	test('the inline bootstrap runs after theme metadata and before the asynchronous application', async () => {
+		const html = await renderAppTemplate(shell);
+		expect(html).toMatch(
+			/<meta name="theme-color"[^>]+>\s*<script>.+?<\/script>.*?<script [^>]*async[^>]*src="\/src\/client.ts"/s
 		);
-		expect(watcher.listenerCount('change')).toBe(1);
-		httpServer.emit('close');
-		expect(watcher.listenerCount('change')).toBe(0);
+		expect(html.match(/<script>/g)).toHaveLength(1);
 	});
+	test('missing theme metadata fails the transform', async () => {
+		await expect(renderAppTemplate('<head></head>')).rejects.toThrow('theme metadata is missing');
+	});
+	test('a failed refresh does not prevent the next build from using the repaired script', async () => {
+		const { root, entry } = await fixture('globalThis.fixtureReady = ;');
+		await expect(renderAppTemplate(shell, root)).rejects.toThrow();
+		await Bun.write(entry, 'globalThis.fixtureReady = true;');
+		expect(await renderAppTemplate(shell, root)).toContain('fixtureReady');
+	});
+	test('the inline script cannot close its own tag prematurely', async () => {
+		const { root } = await fixture('globalThis.fixtureValue = "</script><script>bad()";');
+		const html = await renderAppTemplate(shell, root);
+		expect(html).not.toContain('</script><script>bad()');
+		expect(html.match(/<\/script>/g)).toHaveLength(2);
+	});
+});
+
+describe('static route contract', () => {
+	test('all public page paths are unique and match the client router', () => {
+		expect(paths).toHaveLength(122);
+		expect(new Set(paths).size).toBe(paths.length);
+		expect(paths.every(matchPage)).toBe(true);
+		expect(matchPage('/element/1/')?.number).toBe(1);
+		expect(matchPage('/element/118/')?.number).toBe(118);
+	});
+	test.each([
+		'/element/0/',
+		'/element/01/',
+		'/element/119/',
+		'/element/C/',
+		'/elements/2/',
+		'/lost/'
+	])('rejects invalid routes like %s', async (path) => {
+		expect(matchPage(path)).toBeNull();
+		expect(await prerender(shell, path)).toContain('<title>404 | Periodicity</title>');
+	});
+	test('details have independent titles, descriptions and body markup before scripts run', async () => {
+		const [iron, gold] = await Promise.all(
+			['/element/26/', '/element/79/'].map((path) => prerender(shell, path))
+		);
+		expect(iron).toContain('<title>Iron (Fe) · Periodicity</title>');
+		expect(iron).toContain('content="Explore Iron: atomic number 26,');
+		expect(iron).toMatch(/<h1[^>]*>Iron<\/h1>/);
+		expect(gold).toContain('<title>Gold (Au) · Periodicity</title>');
+		expect(gold).toMatch(/<h1[^>]*>Gold<\/h1>/);
+	});
+});
+
+test('a calculator preload follows shared imports once and excludes the explorer data', () => {
+	const manifest = {
+		'src/client/pages/Calculator.ts': {
+			file: 'calculator.js',
+			imports: ['root', 'shared', 'format']
+		},
+		'src/client/pages/Explore.ts': { file: 'explore.js', imports: ['data'] },
+		root: { file: 'root.js', isEntry: true },
+		data: { file: 'data.js' },
+		shared: { file: 'shared.js', imports: ['format'] },
+		format: { file: 'format.js', imports: ['shared'] }
+	};
+	expect(preloadsFor(manifest, '/calculator/')).toEqual([
+		'calculator.js',
+		'shared.js',
+		'format.js'
+	]);
+	expect(preloadsFor(manifest, '/404.html')).toEqual([]);
 });

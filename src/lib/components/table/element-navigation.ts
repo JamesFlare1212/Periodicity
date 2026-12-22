@@ -1,4 +1,4 @@
-import type { Element } from '#lib/data/elements.js';
+import type { Element } from '#lib/data/catalog.js';
 
 export function getElementNeighbor(
 	items: readonly Element[],

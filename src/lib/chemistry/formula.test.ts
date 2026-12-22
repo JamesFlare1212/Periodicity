@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import {
 	calculateMolarMass,
+	createMassCalculator,
 	FormulaError,
 	formulaFragments,
 	normalizeFormula,
@@ -140,4 +141,60 @@ describe('molar mass calculation', () => {
 			{ text: 'O', subscript: false }
 		]);
 	});
+});
+
+describe('formula lookup reuse', () => {
+	test('builds the shared index once, after validating the input length', () => {
+		let reads = 0;
+		const data = dataset.map((row) => ({
+			...row,
+			get symbol() {
+				reads++;
+				return row.symbol;
+			}
+		}));
+		const calculate = createMassCalculator(data);
+		expect(() => calculate('')).toThrow(FormulaError);
+		expect(() => calculate('H'.repeat(4097))).toThrow(FormulaError);
+		expect(reads).toBe(0);
+		expect(calculate('CH3COOH').totalAtoms).toBe(8);
+		expect(calculate('H₂O').totalMass).toBeCloseTo(18.015, 6);
+		expect(() => calculate('Xx')).toThrow(FormulaError);
+		expect(reads).toBe(data.length);
+	});
+	test('uses the last duplicate and rebuilds for mutable one-shot data', () => {
+		const rows = [dataset[0], { ...dataset[0], atomicMass: 2 }];
+		expect(calculateMolarMass('H', rows).totalMass).toBe(2);
+		rows.pop();
+		expect(calculateMolarMass('H', rows).totalMass).toBe(dataset[0].atomicMass);
+	});
+	test('the first overflowing addition preserves the parser error position', () => {
+		const calculate = createMassCalculator(dataset);
+		const formula = 'H9007199254740991HO';
+		try {
+			calculate(formula);
+			throw new Error('Expected overflow');
+		} catch (error) {
+			expect(error).toBeInstanceOf(FormulaError);
+			expect((error as FormulaError).position).toBe(formula.indexOf('O'));
+		}
+	});
+});
+
+test('an interrupted directory read never leaves a partial symbol index', () => {
+	let interrupted = true;
+	const oxygen = dataset[3];
+	const calculate = createMassCalculator([
+		dataset[0],
+		{
+			...oxygen,
+			get symbol() {
+				if (interrupted) throw new Error('Interrupted index');
+				return oxygen.symbol;
+			}
+		}
+	]);
+	expect(() => calculate('H2O')).toThrow('Interrupted index');
+	interrupted = false;
+	expect(calculate('H2O').totalAtoms).toBe(3);
 });

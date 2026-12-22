@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { mockClipboard, clipboardTexts, settleClipboard } from './clipboard.js';
 
 async function ready(page: Page) {
 	await expect(page.locator('html')).toHaveAttribute('data-app-ready', 'true');
@@ -36,7 +37,7 @@ test('an explicit default-view fallback is usable even while application modules
 	await expect(page.getByRole('heading', { name: 'Ionization energy', exact: true })).toBeVisible();
 });
 
-test('stalled startup has a bounded wait and late hydration can still recover', async ({
+test('stalled startup has a bounded wait and late initialization can still recover', async ({
 	page
 }) => {
 	await page.clock.install();
@@ -132,38 +133,19 @@ for (const submitInvalid of [false, true]) {
 }
 
 test('a same-turn duplicate copy starts only one clipboard request', async ({ page }) => {
-	await page.addInitScript(() => {
-		Reflect.set(window, 'copyCalls', 0);
-		Object.defineProperty(navigator, 'clipboard', {
-			value: {
-				writeText: () => {
-					Reflect.set(window, 'copyCalls', Reflect.get(window, 'copyCalls') + 1);
-					return new Promise<void>(() => {});
-				}
-			}
-		});
-	});
+	await mockClipboard(page);
 	await page.goto('/element/26/');
 	await ready(page);
 	await page.locator('.copy-button').evaluate((button: HTMLButtonElement) => {
 		button.click();
 		button.click();
 	});
-	expect(await page.evaluate(() => Reflect.get(window, 'copyCalls'))).toBe(1);
+	expect(await clipboardTexts(page)).toHaveLength(1);
 	await expect(page.getByRole('button', { name: 'Copying…', exact: true })).toBeDisabled();
 });
 
 test('same-turn full to shell to full copies keep the latest request alive', async ({ page }) => {
-	await page.addInitScript(() => {
-		const requests: { text: string; resolve: () => void; reject: (error: Error) => void }[] = [];
-		Reflect.set(window, 'copyRequests', requests);
-		Object.defineProperty(navigator, 'clipboard', {
-			value: {
-				writeText: (text: string) =>
-					new Promise<void>((resolve, reject) => requests.push({ text, resolve, reject }))
-			}
-		});
-	});
+	await mockClipboard(page);
 	await page.goto('/element/26/');
 	await ready(page);
 	await page.locator('.configuration-viewer').evaluate((viewer) => {
@@ -175,20 +157,14 @@ test('same-turn full to shell to full copies keep the latest request alive', asy
 		buttons.find((button) => button.textContent === 'Full')!.click();
 		copy.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 	});
-	const texts = await page.evaluate(() =>
-		Reflect.get(window, 'copyRequests').map((request: { text: string }) => request.text)
-	);
+	const texts = await clipboardTexts(page);
 	expect(texts).toHaveLength(3);
 	expect(texts[0]).toBe(texts[2]);
 	expect(texts[1]).toContain('n=3:');
-	await page.evaluate(() => {
-		const requests = Reflect.get(window, 'copyRequests');
-		requests[0].resolve();
-		requests[1].reject(new Error('Old request failed'));
-	});
+	await settleClipboard(page, 0, true, false);
 	await expect(page.getByRole('button', { name: 'Copying…', exact: true })).toBeDisabled();
 	await expect(page.locator('.copy-feedback')).toHaveText('');
-	await page.evaluate(() => Reflect.get(window, 'copyRequests')[2].resolve());
+	await settleClipboard(page, 2, true);
 	await expect(page.getByRole('button', { name: 'Copied', exact: true })).toBeEnabled();
 });
 
@@ -246,4 +222,21 @@ test('comparison navigation clears a success message belonging to the old select
 		page.getByRole('button', { name: 'Remove Carbon from comparison', exact: true })
 	).toBeVisible();
 	await expect(page.locator('.compare-page [role="status"]')).toHaveText('');
+});
+
+test('a copy started in the same turn as a view switch belongs to the new view', async ({
+	page
+}) => {
+	await mockClipboard(page);
+	await page.goto('/element/26/');
+	await ready(page);
+	await page.locator('.configuration-viewer').evaluate((viewer) => {
+		const buttons = Array.from(viewer.querySelectorAll<HTMLButtonElement>('.view-switch button'));
+		buttons.find((button) => button.textContent === 'By shell')!.click();
+		viewer.querySelector<HTMLButtonElement>('.copy-button')!.click();
+	});
+	expect((await clipboardTexts(page))[0]).toContain('n=3:');
+	await expect(page.locator('.copy-button')).toHaveText('Copying…');
+	await settleClipboard(page, 0, true);
+	await expect(page.locator('.copy-button')).toHaveText('Copied');
 });

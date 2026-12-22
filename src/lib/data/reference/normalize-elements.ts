@@ -20,7 +20,7 @@ function numberOrNull(value: unknown): number | null {
 	return Number.isFinite(parsed) ? parsed : null;
 }
 
-function textOrNull(value: unknown): string | null {
+function textOrNull(value: string | number | null | undefined): string | null {
 	return value === '' || value === null || value === undefined ? null : String(value);
 }
 

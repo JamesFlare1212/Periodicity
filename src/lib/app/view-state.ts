@@ -1,6 +1,6 @@
+import { matchPage } from './paths.js';
 import type { ConfigurationView } from '#lib/chemistry/electron-configuration.js';
-import { availableTrends, categories, trendDefinitions, type TrendId } from '#lib/data/metadata.js';
-import type { CategoryId } from '#lib/data/types.js';
+import { categoryIds, trendIds, type CategoryId, type TrendId } from '#lib/data/types.js';
 
 export type ExploreDisplay = 'families' | 'phase' | TrendId;
 type ViewParameters = Pick<URLSearchParams, 'get' | 'getAll'>;
@@ -42,13 +42,11 @@ export function readExploreView(parameters: ViewParameters) {
 		: VIEW_DEFAULTS.explore.element;
 
 	return {
-		families: categories
-			.filter((category) => requestedFamilies.includes(category.id))
-			.map((category) => category.id),
+		families: categoryIds.filter((id) => requestedFamilies.includes(id)),
 		display:
 			requestedDisplay === 'families' ||
 			requestedDisplay === 'phase' ||
-			trendDefinitions.some((trend) => trend.id === requestedDisplay)
+			trendIds.some((id) => id === requestedDisplay)
 				? (requestedDisplay as ExploreDisplay)
 				: VIEW_DEFAULTS.explore.display,
 		temperature: Number.isFinite(requestedTemperature)
@@ -68,9 +66,10 @@ export function readTrendsView(parameters: ViewParameters) {
 			? Number(id)
 			: null;
 	return {
-		property: availableTrends.some((trend) => trend.id === requestedProperty)
-			? (requestedProperty as TrendId)
-			: VIEW_DEFAULTS.trends.property,
+		property:
+			requestedProperty !== 'atomicMass' && trendIds.some((id) => id === requestedProperty)
+				? (requestedProperty as TrendId)
+				: VIEW_DEFAULTS.trends.property,
 		view:
 			requestedView === 'table' || requestedView === 'chart'
 				? requestedView
@@ -110,23 +109,26 @@ export function readElementView(parameters: ViewParameters) {
 	return { configuration: normalizeConfigurationView(parameters.get('configuration')) };
 }
 
+declare const __INITIAL_PAGE__: string | undefined;
+
 export function needsInitialView(url: { pathname: string; searchParams: ViewParameters }): boolean {
-	const path = url.pathname.replace(/\/$/, '') || '/';
+	const page =
+		typeof __INITIAL_PAGE__ === 'string' ? __INITIAL_PAGE__ : matchPage(url.pathname)?.name;
 	let requested: unknown;
 	let initial: unknown;
-	if (path === '/') {
+	if (page === 'Explore') {
 		requested = readExploreView(url.searchParams);
 		initial = VIEW_DEFAULTS.explore;
-	} else if (path === '/trends') {
+	} else if (page === 'Trends') {
 		requested = readTrendsView(url.searchParams);
 		initial = VIEW_DEFAULTS.trends;
-	} else if (path === '/compare') {
+	} else if (page === 'Compare') {
 		requested = readCompareView(url.searchParams);
 		initial = VIEW_DEFAULTS.compare;
-	} else if (path === '/calculator') {
+	} else if (page === 'Calculator') {
 		requested = readCalculatorView(url.searchParams);
 		initial = VIEW_DEFAULTS.calculator;
-	} else if (/^\/element\/\d+$/.test(path)) {
+	} else if (page === 'ElementDetails') {
 		requested = readElementView(url.searchParams);
 		initial = VIEW_DEFAULTS.element;
 	} else {

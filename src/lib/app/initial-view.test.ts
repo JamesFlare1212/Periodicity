@@ -1,20 +1,18 @@
 import { describe, expect, test } from 'bun:test';
 import { runInNewContext } from 'node:vm';
-import { renderAppTemplate } from '../../../scripts/app-template.js';
+import { bootstrap as buildBootstrap } from '../../../scripts/app-template.js';
 import { THEME_COLORS } from './theme.js';
 import { INITIAL_VIEW_READY_EVENT, INITIAL_VIEW_TIMEOUT_MS } from './initial-view.js';
 
-const html = await renderAppTemplate();
-const bootstrap = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
-if (!bootstrap) throw new Error('The initial view bootstrap is missing.');
+const bootstrap = await buildBootstrap(process.cwd());
 
-function startup(path: string, getTheme = (): string | null => null) {
+function startup(path: string, getTheme = (): string | null => null, script = bootstrap) {
 	const dataset: Record<string, string> = { theme: 'dark' };
 	let themeColor = THEME_COLORS.dark;
 	const window = new EventTarget();
 	const timeouts = new Map<number, { callback: () => void; delay: number }>();
 	let timerId = 0;
-	runInNewContext(bootstrap!, {
+	runInNewContext(script, {
 		location: new URL(path, 'https://periodicity.example'),
 		URL,
 		window,
@@ -44,6 +42,9 @@ function initialView(path: string, getTheme = (): string | null => null) {
 describe('prerendered query views', () => {
 	test.each([
 		'/?element=118',
+		'/index.html?element=26',
+		'/calculator/index.html?formula=NaCl',
+		'/element/79/index.html?configuration=shell',
 		'/?display=electronAffinity',
 		'/?temperature=6000',
 		'/?family=actinide',
@@ -128,10 +129,32 @@ describe('prerendered query views', () => {
 	});
 
 	test('startup code remains inline and excludes element records and chemistry', () => {
-		expect(bootstrap!.length).toBeLessThan(12000);
+		expect(bootstrap.length).toBeLessThan(12000);
 		expect(bootstrap).not.toMatch(/\bimport\s*\(/);
 		expect(bootstrap).not.toContain('electronConfiguration');
 		expect(bootstrap).not.toContain('discoveredBy');
 		expect(bootstrap).not.toContain('Oganesson');
 	});
+});
+
+describe('production page startup', () => {
+	test.each([
+		['Explore', '/?element=6&temperature=302.8', '/?element=0&display=invalid'],
+		['Trends', '/trends/?view=table&property=density', '/trends/?view=chart&view=table'],
+		['Compare', '/compare/?elements=8,1,14', '/compare/?elements=06,14,6'],
+		['Calculator', '/calculator/?formula=H2O2', '/calculator/?formula=H2O'],
+		['ElementDetails', '/element/26/?configuration=short', '/element/118/?configuration=full'],
+		['NotFound', '/404.html?formula=H2O2', '/404.html']
+	] as const)(
+		'%s uses the same query semantics as the generic bootstrap',
+		async (page, changed, original) => {
+			const script = await buildBootstrap(process.cwd(), page);
+			for (const path of [changed, original]) {
+				const reference = startup(path);
+				const target = startup(path, undefined, script);
+				expect(target.dataset).toEqual(reference.dataset);
+				expect(target.timeouts.size).toBe(reference.timeouts.size);
+			}
+		}
+	);
 });

@@ -1,17 +1,16 @@
 {
-	"extends": "$app/tsconfig",
 	"include": ["src", "scripts", "e2e", "*.ts", "docs/design/prototype/*.ts"],
-	"exclude": ["src/service-worker", "node_modules", "build", "dist"],
 	"compilerOptions": {
-		"allowJs": true,
-		"checkJs": true,
-		"esModuleInterop": true,
-		"forceConsistentCasingInFileNames": true,
-		"resolveJsonModule": true,
-		"skipLibCheck": true,
-		"sourceMap": true,
 		"strict": true,
+		"noEmit": true,
+		"target": "ES2024",
+		"module": "preserve",
 		"moduleResolution": "bundler",
-		"types": ["$app/types", "bun"]
+		"lib": ["ES2024", "DOM", "DOM.Iterable"],
+		"resolveJsonModule": true,
+		"verbatimModuleSyntax": true,
+		"jsx": "react-jsx",
+		"skipLibCheck": true,
+		"types": ["bun", "react", "react-dom", "vite/client"]
 	}
 }

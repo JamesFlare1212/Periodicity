@@ -15,7 +15,9 @@ export function restoreTheme(target: ThemeDocument = document, storage?: ThemeSt
 	try {
 		const saved = (storage ?? globalThis.localStorage)?.getItem(STORAGE_KEY);
 		if (saved === 'dark' || saved === 'light') theme = saved;
-	} catch {}
+	} catch {
+		theme = 'dark';
+	}
 	applyTheme(theme, target);
 	return theme;
 }
@@ -28,5 +30,7 @@ export function saveTheme(
 	applyTheme(theme, target);
 	try {
 		(storage ?? globalThis.localStorage)?.setItem(STORAGE_KEY, theme);
-	} catch {}
+	} catch {
+		return;
+	}
 }

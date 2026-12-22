@@ -1,3 +1,6 @@
+import { normalizeFormula } from './formula-text.js';
+export { normalizeFormula, formulaFragments } from './formula-text.js';
+
 export interface FormulaElement {
 	symbol: string;
 	name: string;
@@ -31,22 +34,23 @@ export class FormulaError extends Error {
 	}
 }
 
-const subscriptDigits = '₀₁₂₃₄₅₆₇₈₉';
+function validatedFormula(input: string) {
+	const formula = normalizeFormula(input);
+	if (!formula) throw new FormulaError('Enter a chemical formula, such as H2O.');
+	if (formula.length > 4096)
+		throw new FormulaError('This formula is too long. Use at most 4,096 characters.');
 
-export function normalizeFormula(formula: string): string {
-	return formula.trim().replace(/[₀-₉]/g, (digit) => String(subscriptDigits.indexOf(digit)));
+	return formula;
 }
 
 export function parseFormula(
 	input: string,
 	dataset: readonly FormulaElement[]
 ): Map<string, number> {
-	const formula = normalizeFormula(input);
-	if (!formula) throw new FormulaError('Enter a chemical formula, such as H2O.');
-	if (formula.length > 4096)
-		throw new FormulaError('This formula is too long. Use at most 4,096 characters.');
+	return parseKnown(validatedFormula(input), new Set(dataset.map((element) => element.symbol)));
+}
 
-	const symbols = new Set(dataset.map((element) => element.symbol));
+function parseKnown(formula: string, symbols: Pick<ReadonlySet<string>, 'has'>) {
 	let position = 0;
 
 	function skipWhitespace() {
@@ -73,16 +77,17 @@ export function parseFormula(
 	}
 
 	function add(target: Map<string, number>, source: Map<string, number>, multiplier = 1) {
-		for (const [symbol, count] of source) {
-			const total = (target.get(symbol) ?? 0) + count * multiplier;
-			if (!Number.isSafeInteger(total)) {
-				throw new FormulaError(
-					'The atom count is too large. Use smaller group multipliers.',
-					position
-				);
-			}
-			target.set(symbol, total);
+		for (const [symbol, count] of source) addOne(target, symbol, count, multiplier);
+	}
+	function addOne(target: Map<string, number>, symbol: string, count: number, multiplier = 1) {
+		const total = (target.get(symbol) ?? 0) + count * multiplier;
+		if (!Number.isSafeInteger(total)) {
+			throw new FormulaError(
+				'The atom count is too large. Use smaller group multipliers.',
+				position
+			);
 		}
+		target.set(symbol, total);
 	}
 
 	function group(expectedClose?: string, depth = 0): Map<string, number> {
@@ -135,7 +140,7 @@ export function parseFormula(
 						symbol.length
 					);
 				}
-				add(atoms, new Map([[symbol, positiveInteger()]]));
+				addOne(atoms, symbol, positiveInteger());
 				continue;
 			}
 
@@ -189,12 +194,31 @@ export function parseFormula(
 	return result;
 }
 
+export function createMassCalculator(dataset: readonly FormulaElement[]) {
+	let index: Map<string, FormulaElement> | undefined;
+	return (input: string): MolarMassResult => {
+		const formula = validatedFormula(input);
+		if (!index) {
+			const rows = new Map<string, FormulaElement>();
+			for (const element of dataset) rows.set(element.symbol, element);
+			index = rows;
+		}
+		return calculate(formula, index);
+	};
+}
+
 export function calculateMolarMass(
 	input: string,
 	dataset: readonly FormulaElement[]
 ): MolarMassResult {
-	const atoms = parseFormula(input, dataset);
-	const bySymbol = new Map(dataset.map((element) => [element.symbol, element]));
+	return createMassCalculator(dataset)(input);
+}
+
+function calculate(
+	formula: string,
+	bySymbol: ReadonlyMap<string, FormulaElement>
+): MolarMassResult {
+	const atoms = parseKnown(formula, bySymbol);
 	const composition: CompositionEntry[] = [];
 	let totalMass = 0;
 	let totalAtoms = 0;
@@ -217,23 +241,9 @@ export function calculateMolarMass(
 	}
 	for (const component of composition) component.percentage = (component.mass / totalMass) * 100;
 	return {
-		formula: normalizeFormula(input).replace(/\s+/g, ''),
+		formula: formula.replace(/\s+/g, ''),
 		totalMass,
 		totalAtoms,
 		composition
 	};
-}
-
-export function formulaFragments(input: string): { text: string; subscript: boolean }[] {
-	const formula = normalizeFormula(input).replace(/\s+/g, '');
-	const fragments: { text: string; subscript: boolean }[] = [];
-	const pattern = /\d+|[^\d]+/g;
-	for (const match of formula.matchAll(pattern)) {
-		const index = match.index ?? 0;
-		fragments.push({
-			text: match[0],
-			subscript: /\d/.test(match[0]) && /[a-zA-Z)\]]/.test(formula[index - 1] ?? '')
-		});
-	}
-	return fragments;
 }

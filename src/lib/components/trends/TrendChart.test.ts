@@ -1,43 +1,13 @@
 import { describe, expect, test } from 'bun:test';
-import { compile } from 'svelte/compiler';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { createElement, type ComponentProps } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { getElement } from '#lib/data/elements.js';
+import TrendChart from './TrendChart.js';
 
-const directory = dirname(fileURLToPath(import.meta.url));
-const bundle = await Bun.build({
-	entrypoints: ['trend-chart-test'],
-	target: 'bun',
-	plugins: [
-		{
-			name: 'chart-ssr-test',
-			setup(build) {
-				build.onResolve({ filter: /^trend-chart-test$/ }, () => ({
-					path: 'entry',
-					namespace: 'chart-test'
-				}));
-				build.onLoad({ filter: /.*/, namespace: 'chart-test' }, () => ({
-					contents: `export { default as Chart } from ${JSON.stringify(join(directory, 'TrendChart.svelte'))}; export { render } from 'svelte/server';`,
-					loader: 'js',
-					resolveDir: directory
-				}));
-				build.onLoad({ filter: /\.svelte$/ }, async ({ path }) => ({
-					contents: compile(await Bun.file(path).text(), { filename: path, generate: 'server' }).js
-						.code,
-					loader: 'js'
-				}));
-			}
-		}
-	]
-});
-if (!bundle.success) throw new AggregateError(bundle.logs, 'Chart test compilation failed');
-const { Chart, render } = await import(
-	`data:text/javascript;base64,${Buffer.from(await bundle.outputs[0].text()).toString('base64')}`
-);
-
-function chart(numbers: number[], extra = {}) {
-	return render(Chart, { props: { items: numbers.map((number) => getElement(number)!), ...extra } })
-		.body as string;
+function chart(numbers: number[], extra: ComponentProps<typeof TrendChart> = {}) {
+	return renderToStaticMarkup(
+		createElement(TrendChart, { items: numbers.map((number) => getElement(number)!), ...extra })
+	);
 }
 
 describe('chart input invariants', () => {
@@ -51,7 +21,7 @@ describe('chart input invariants', () => {
 
 	test('ranked search input is ordered by atomic number without mutating the input', () => {
 		const items = [20, 6, 48, 55, 98].map((number) => getElement(number)!);
-		const html = render(Chart, { props: { items, active: 6 } }).body as string;
+		const html = renderToStaticMarkup(createElement(TrendChart, { items, active: 6 }));
 		expect(items.map((element) => element.number)).toEqual([20, 6, 48, 55, 98]);
 		expect(html).toContain('aria-valuemin="6"');
 		expect(html).toContain('aria-valuemax="98"');

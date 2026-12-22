@@ -46,7 +46,8 @@ describe('route state shared with first paint', () => {
 		);
 		expect(view.families).toEqual(['metalloid', 'halogen', 'actinide']);
 		expect(
-			readExploreView(parameters(`family=${categories.map((family) => family.id)}`)).families
+			readExploreView(parameters(`family=${categories.map((family) => family.id).join(',')}`))
+				.families
 		).toHaveLength(categories.length);
 	});
 

@@ -1,10 +1,15 @@
-@utility tile-position {
-	@apply col-start-(--column) row-start-(--row) min-h-0 min-w-0 scroll-my-2;
+@utility family-* {
+	--tile-color: --value(--color-category-*);
+	--tile-bg: --value(--color-category-*-bg);
 }
 
 @utility element-tile {
-	@apply @container relative flex size-full min-w-0 flex-col items-center justify-center rounded-[5px] border border-(--tile-color)/18 bg-(--tile-bg) px-[3px] pt-3.5 text-(--tile-color);
-	@apply transition-[opacity,border-color,background] focus-visible:z-2 focus-visible:outline-offset-1 motion-reduce:transition-none;
+	@apply col-start-(--column) row-start-(--row) min-h-0 scroll-my-2;
+	@apply @container relative isolate flex size-full min-w-0 flex-col items-center justify-center rounded-[5px] border border-(--tile-color)/18 bg-(--tile-bg) px-[3px] pt-3.5 text-(--tile-color);
+	@apply focus-visible:z-2 focus-visible:outline-offset-1;
+	@variant [&:is(:hover,:focus-visible,[aria-pressed=true])] {
+		@apply motion-safe:transition-[opacity,border-color,background-color];
+	}
 	@apply aria-pressed:border-(--tile-color) aria-pressed:inset-ring aria-pressed:inset-ring-(--tile-color);
 	@apply not-aria-disabled:hover:z-2 not-aria-disabled:hover:border-(--tile-color) not-aria-disabled:hover:bg-[color-mix(in_srgb,var(--tile-color)_16%,var(--tile-bg))] not-aria-disabled:hover:bg-none;
 	@apply aria-disabled:cursor-not-allowed aria-disabled:not-focus-visible:border-border aria-disabled:not-focus-visible:bg-surface aria-disabled:not-focus-visible:text-muted aria-disabled:not-focus-visible:opacity-72;
@@ -28,6 +33,14 @@
 
 @utility tile-name {
 	@apply shrink-0 text-[10px] leading-[1.4] whitespace-nowrap max-md:text-2xs [@container(max-width:46px)]:hidden [@container(max-width:65px)]:text-[9px];
+}
+
+@utility tile-long {
+	@apply [@container(max-width:50px)]:invisible;
+}
+
+@utility tile-longest {
+	@apply [@container(max-width:58px)]:invisible [@container(max-width:74px)]:text-[9px]!;
 }
 
 @utility tile-value {

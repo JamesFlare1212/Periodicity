@@ -1,16 +1,33 @@
-import { sveltekit } from '@sveltejs/kit/vite';
+import { fontSubsets } from './scripts/font-subsets.js';
 import tailwindcss from '@tailwindcss/vite';
-import adapter from '@sveltejs/adapter-static';
+import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
-import { appTemplatePlugin, generateAppTemplate } from './scripts/app-template.js';
+import { appTemplatePlugin } from './scripts/app-template.js';
 
-const appTemplate = await generateAppTemplate();
-
-export default defineConfig({
-	plugins: [
-		tailwindcss(),
-		appTemplatePlugin(),
-		sveltekit({ adapter: adapter({ fallback: '404.html' }), files: { appTemplate } })
-	],
-	server: { host: '0.0.0.0', allowedHosts: true }
-});
+export default defineConfig(({ isPreview }) => ({
+	plugins: [fontSubsets(), react(), tailwindcss(), appTemplatePlugin()],
+	publicDir: 'static',
+	appType: isPreview ? 'mpa' : 'spa',
+	build: {
+		modulePreload: { polyfill: false },
+		outDir: 'build',
+		assetsDir: '_app/assets',
+		rolldownOptions: {
+			output: {
+				codeSplitting: {
+					includeDependenciesRecursively: false,
+					groups: [
+						{
+							name: 'metadata',
+							test: /\/src\/(?:lib\/(?:data\/(?:metadata|types|masses|generated\/masses\.generated)|app\/view-state|chemistry\/formula-text|components\/calculator\/presentation)|client\/formula)\.(?:ts|json)$/
+						},
+						{
+							name: 'table',
+							test: /\/src\/.*\/(?:atom|atom-geometry|configuration|notation|electron-configuration|table|table-style|element-navigation|element-display|search|focus|classes)\.ts$/
+						}
+					]
+				}
+			}
+		}
+	}
+}));
