@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { mockClipboard, clipboardTexts, settleClipboard } from './clipboard.js';
 
 async function ready(page: Page) {
 	await expect(page.locator('html')).toHaveAttribute('data-app-ready', 'true');
@@ -7,41 +8,12 @@ async function ready(page: Page) {
 
 async function failNextHistoryWrite(page: Page) {
 	await page.evaluate(() => {
-		const original = history.replaceState;
+		const original = history.replaceState.bind(history);
 		history.replaceState = function () {
 			history.replaceState = original;
 			throw new Error('History unavailable');
 		};
 	});
-}
-
-async function mockClipboard(page: Page) {
-	await page.addInitScript(() => {
-		const requests: {
-			text: string;
-			resolve: () => void;
-			reject: (error: Error) => void;
-		}[] = [];
-		Object.defineProperty(navigator, 'clipboard', {
-			configurable: true,
-			value: {
-				writeText: (text: string) =>
-					new Promise<void>((resolve, reject) => requests.push({ text, resolve, reject }))
-			}
-		});
-		Reflect.set(window, 'clipboardRequests', requests);
-		Reflect.set(window, 'settleClipboard', (index: number, success: boolean) => {
-			if (success) requests[index].resolve();
-			else requests[index].reject(new Error('Clipboard unavailable'));
-		});
-	});
-}
-
-async function settleClipboard(page: Page, index: number, success: boolean) {
-	await page.evaluate(
-		({ index, success }) => Reflect.get(window, 'settleClipboard')(index, success),
-		{ index, success }
-	);
 }
 
 test('pointer preview falls back to the keyboard element and quick add uses that element', async ({
@@ -153,9 +125,7 @@ test('clipboard results are isolated across full, shell, and full again', async 
 	await settleClipboard(page, 2, true);
 	await expect(viewer.getByRole('button', { name: 'Copied', exact: true })).toBeEnabled();
 	await expect(viewer.locator('.copy-feedback')).toHaveText('Configuration copied.');
-	const texts = await page.evaluate(() =>
-		Reflect.get(window, 'clipboardRequests').map((request: { text: string }) => request.text)
-	);
+	const texts = await clipboardTexts(page);
 	expect(texts[0]).toBe(texts[2]);
 	expect(texts[0]).toContain('3d6');
 	expect(texts[1]).toContain('n=3:');

@@ -129,7 +129,7 @@ describe('prerendered query views', () => {
 	});
 
 	test('startup code remains inline and excludes element records and chemistry', () => {
-		expect(bootstrap!.length).toBeLessThan(12000);
+		expect(bootstrap.length).toBeLessThan(12000);
 		expect(bootstrap).not.toMatch(/\bimport\s*\(/);
 		expect(bootstrap).not.toContain('electronConfiguration');
 		expect(bootstrap).not.toContain('discoveredBy');

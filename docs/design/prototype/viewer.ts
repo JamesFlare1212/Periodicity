@@ -128,7 +128,7 @@ function createViewer(container: HTMLElement) {
 			render();
 		});
 	}
-	copy.addEventListener('click', async () => {
+	async function copyConfiguration() {
 		if (copy.disabled) return;
 		const started = revision;
 		copy.disabled = true;
@@ -144,7 +144,8 @@ function createViewer(container: HTMLElement) {
 		} finally {
 			if (started === revision) copy.disabled = false;
 		}
-	});
+	}
+	copy.addEventListener('click', () => void copyConfiguration());
 
 	return (element: Element, nextView = view) => {
 		result = getElectronConfiguration(element);

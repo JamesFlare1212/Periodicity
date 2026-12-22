@@ -2,6 +2,9 @@ import {
 	decodeDetail,
 	detailBatchSize,
 	detailBatchStart,
+	readRows,
+	readSeed,
+	readView,
 	type DetailSeed
 } from '#lib/app/detail-fragment.js';
 import { directoryPath, matchPage, fragmentPath } from '#lib/app/paths.js';
@@ -56,16 +59,16 @@ async function readFragment(path: string, signal?: AbortSignal) {
 	const response = await fetch(path, { mode: 'same-origin', signal });
 	if (!response.ok || !response.headers.get('Content-Type')?.includes('application/json'))
 		throw new Error('Page unavailable');
-	const data = await response.json();
+	const data: unknown = await response.json();
 	signal?.throwIfAborted();
 	return data;
 }
 
 async function loadDetail(version: string, number: number, signal?: AbortSignal) {
 	const inline = document.getElementById('detail-data');
-	if (!details && inline) details = JSON.parse(inline.textContent!);
-	const seed: DetailSeed =
-		details ?? (await readFragment(fragmentPath(version, `/element/${number}/`), signal));
+	if (!details && inline) details = readSeed(JSON.parse(inline.textContent));
+	const seed =
+		details ?? readSeed(await readFragment(fragmentPath(version, `/element/${number}/`), signal));
 	signal?.throwIfAborted();
 	const { frame, rows } = seed;
 	if (!rows[number] && details) {
@@ -73,7 +76,8 @@ async function loadDetail(version: string, number: number, signal?: AbortSignal)
 		let request = batches.get(start);
 		if (!request) {
 			request = readFragment(fragmentPath(version, `/element/${start}/`, true))
-				.then((batch) => {
+				.then((data) => {
+					const batch = readRows(data);
 					for (let i = start; i < start + detailBatchSize; i++)
 						if (batch[i] && !rows[i]) rows[i] = batch[i];
 				})
@@ -97,9 +101,7 @@ async function fetchPage(path: string, signal?: AbortSignal) {
 			body: html
 		} = number
 			? await loadDetail(version, number, signal)
-			: await readFragment(fragmentPath(version, path), signal);
-		if (typeof html !== 'string' || typeof title !== 'string' || typeof description !== 'string')
-			throw new Error('Invalid page fragment');
+			: readView(await readFragment(fragmentPath(version, path), signal));
 		const body = new DOMParser().parseFromString(html, 'text/html').body;
 		if (
 			number &&
@@ -194,5 +196,5 @@ async function start() {
 }
 
 if (document.readyState === 'loading')
-	document.addEventListener('DOMContentLoaded', start, { once: true });
+	document.addEventListener('DOMContentLoaded', () => void start(), { once: true });
 else void start();

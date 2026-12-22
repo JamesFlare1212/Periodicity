@@ -100,14 +100,14 @@ test('temperature labels and drafts preserve phase boundaries on a narrow screen
 test('slider updates local state as it moves and commits one URL per gesture', async ({ page }) => {
 	await visit(page, '/?display=phase&element=31');
 	const range = page.locator('#temperature-range');
-	await page.evaluate(() => {
+	const writes = await page.evaluateHandle(() => {
 		const replace = history.replaceState.bind(history);
-		let writes = 0;
+		const counter = { total: 0 };
 		history.replaceState = (...args) => {
-			writes++;
+			counter.total++;
 			replace(...args);
 		};
-		Reflect.set(window, 'countWrites', () => writes);
+		return counter;
 	});
 	const original = await tile(page, 1).getAttribute('aria-label');
 	await range.evaluate(async (el: HTMLInputElement) => {
@@ -119,10 +119,10 @@ test('slider updates local state as it moves and commits one URL per gesture', a
 	});
 	await expect(page.locator('.active-property')).toContainText('liquid');
 	await expect(tile(page, 1)).toHaveAttribute('aria-label', original!);
-	expect(await page.evaluate(() => Reflect.get(window, 'countWrites')())).toBe(0);
+	expect(await writes.evaluate((counter) => counter.total)).toBe(0);
 	await range.dispatchEvent('change');
 	await expect(page).toHaveURL(/temperature=304/);
-	expect(await page.evaluate(() => Reflect.get(window, 'countWrites')())).toBe(1);
+	expect(await writes.evaluate((counter) => counter.total)).toBe(1);
 	await range.press('ArrowRight');
 	await expect(page).toHaveURL(/temperature=305/);
 	await range.evaluate((el: HTMLInputElement) => {

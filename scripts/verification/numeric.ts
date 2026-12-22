@@ -139,7 +139,7 @@ export function temperatures() {
 					cursor.states[item.number] !== rows[j][k] ||
 					updates.has(item) !== (rows[i][k] !== rows[j][k])
 				)
-					throw new Error('Phase or dirty-set mismatch ' + [from, to, item.name]);
+					throw new Error('Phase or dirty-set mismatch ' + [from, to, item.name].join(', '));
 			}
 			for (let p = 0; p < phases.length; p++) assert.equal(cursor.counts[phases[p]], totals[j][p]);
 			cursor.change(from);

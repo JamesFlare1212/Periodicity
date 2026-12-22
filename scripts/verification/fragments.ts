@@ -4,7 +4,8 @@ import { fragmentPath } from '#lib/app/paths.js';
 import {
 	decodeDetail,
 	detailBatchStart,
-	type DetailSeed,
+	readRows,
+	readSeed,
 	type DetailRow
 } from '#lib/app/detail-fragment.js';
 import { elements } from '#lib/data/catalog.js';
@@ -38,7 +39,7 @@ export async function fragments(baseline?: string) {
 		elements.map(async ({ number }) => {
 			const path = `/element/${number}/`;
 			const seed = await Bun.file('build' + fragmentPath(version, path)).text();
-			const { frame, rows }: DetailSeed = JSON.parse(seed);
+			const { frame, rows } = readSeed(JSON.parse(seed));
 			const source = decodeDetail(frame, rows[number]);
 			if (baseline)
 				assert.equal(await content('build', path), await content(baseline + '/build', path), path);
@@ -53,7 +54,7 @@ export async function fragments(baseline?: string) {
 			'build' + fragmentPath(version, `/element/${start}/`, true)
 		).text();
 		batches.set(start, delta);
-		const rows = JSON.parse(delta);
+		const rows = readRows(JSON.parse(delta));
 		for (const id of Object.keys(rows)) assert.equal(detailBatchStart(Number(id)), start);
 		Object.assign(all, rows);
 	}

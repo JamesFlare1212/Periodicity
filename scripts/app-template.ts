@@ -39,7 +39,9 @@ export function appTemplatePlugin(): Plugin {
 		async transformIndexHtml(html, context) {
 			if (!context.server) return html;
 			const template = await renderAppTemplate(html, context.server.config.root);
-			const { prerender } = await context.server.ssrLoadModule('/scripts/prerender.tsx');
+			const { prerender } = (await context.server.ssrLoadModule(
+				'/scripts/prerender.tsx'
+			)) as typeof import('./prerender.js');
 			return prerender(
 				template,
 				new URL(context.originalUrl ?? context.path, 'http://localhost').pathname

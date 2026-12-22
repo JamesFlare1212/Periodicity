@@ -51,7 +51,9 @@ test('opening a tile twice retains the app session and updates the document meta
 	const errors: string[] = [];
 	page.on('pageerror', (error) => errors.push(error.message));
 	await visit(page, '/');
-	await page.evaluate(() => Reflect.set(window, 'appSession', true));
+	await page.evaluate(() => {
+		document.documentElement.dataset.appSession = 'true';
+	});
 	const tile = page.locator('[data-element="26"]');
 	await tile.click();
 	await expect(tile).toHaveAttribute('aria-pressed', 'true');
@@ -69,7 +71,7 @@ test('opening a tile twice retains the app session and updates the document meta
 	await expect(page.locator('[aria-live="assertive"]')).toHaveText(
 		'Periodicity — An atlas of the elements'
 	);
-	expect(await page.evaluate(() => Reflect.get(window, 'appSession'))).toBe(true);
+	expect(await page.evaluate(() => document.documentElement.dataset.appSession)).toBe('true');
 	expect(errors).toEqual([]);
 });
 

@@ -7,7 +7,7 @@ import { paths, prerender, preloadsFor, navigationFragment } from './prerender.j
 
 await build({ build: { manifest: 'client-manifest.json' } });
 const manifestFile = Bun.file('build/client-manifest.json');
-const manifest: Manifest = await manifestFile.json();
+const manifest = (await manifestFile.json()) as Manifest;
 await manifestFile.delete();
 
 const { template, compact } = await prepareStyles(

@@ -31,7 +31,7 @@ bun run build
 bun run preview
 ```
 
-Use `bun run format` to run `bun fmt` on source files and documentation. It sorts Tailwind utilities in JSX and `classes()` calls with the project stylesheet. `bun run check` calls the built-in Bun type checker and `bun run lint` runs the built-in linter.
+Use `bun run format` to run `bun fmt` on source files and documentation. It sorts Tailwind utilities in JSX and `classes()` calls with the project stylesheet. `bun run check` caches local TypeScript and TSX diagnostics in the ignored `tsconfig.bun-check.tsbuildinfo` file. CI uses `bun run check:ci` to recheck the full project. `bun run lint` enables Bun’s type-aware rules and fails on any warning or error.
 
 Browser regressions run against the production build. Install Chromium once, including system libraries on Linux, then run:
 

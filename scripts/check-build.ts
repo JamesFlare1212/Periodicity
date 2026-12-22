@@ -2,7 +2,9 @@ import {
 	decodeDetail,
 	detailBatchStart,
 	detailBatchSize,
-	type DetailSeed
+	readRows,
+	readSeed,
+	readView
 } from '#lib/app/detail-fragment.js';
 import { fragmentPath } from '#lib/app/paths.js';
 import { paths } from './prerender.js';
@@ -86,24 +88,25 @@ for (const path of [...paths, '/404.html']) {
 	version = revision;
 	if (path !== '/404.html') {
 		if (!modules.size) throw new Error(`${path} has no route preload.`);
-		let fragment = await Bun.file('build' + fragmentPath(revision, path)).json();
+		const data: unknown = await Bun.file('build' + fragmentPath(revision, path)).json();
+		let fragment: ReturnType<typeof readView>;
 		if (path.startsWith('/element/')) {
 			const n = Number(path.split('/')[2]);
 			const start = detailBatchStart(n);
-			const { frame, rows }: DetailSeed = fragment;
+			const { frame, rows } = readSeed(data);
 			shared ??= frame;
 			const inline = (await file.text()).match(
 				/<script id="detail-data" type="application\/json">([^<]+)<\/script>/
 			)?.[1];
 			if (
 				!inline ||
-				JSON.stringify(JSON.parse(inline)) !== JSON.stringify(fragment) ||
+				JSON.stringify(JSON.parse(inline)) !== JSON.stringify(data) ||
 				JSON.stringify(shared) !== JSON.stringify(frame)
 			)
 				throw new Error(`Invalid embedded detail for ${path}`);
-			const batch = await Bun.file(
-				'build' + fragmentPath(revision, `/element/${start}/`, true)
-			).json();
+			const batch = readRows(
+				await Bun.file('build' + fragmentPath(revision, `/element/${start}/`, true)).json()
+			);
 			const expected = [n - 1, n, n + 1].filter((i) => i > 0 && i <= 118);
 			if (
 				Object.keys(rows).join() !== expected.join() ||
@@ -118,7 +121,7 @@ for (const path of [...paths, '/404.html']) {
 			fragment = decodeDetail(frame, rows[n]);
 			if (JSON.stringify(decodeDetail(shared, batch[n])) !== JSON.stringify(fragment))
 				throw new Error('Invalid detail fragments');
-		}
+		} else fragment = readView(data);
 		if (
 			fragment.title !== title ||
 			fragment.description !== descriptions[0] ||

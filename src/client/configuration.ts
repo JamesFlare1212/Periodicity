@@ -52,7 +52,7 @@ export function connectConfiguration(
 					: ''
 		);
 	}
-	copy.addEventListener('click', async () => {
+	async function copyConfiguration() {
 		const payload = configurationText(result, view);
 		if (request || !payload) return;
 		const token = Symbol();
@@ -66,7 +66,8 @@ export function connectConfiguration(
 		} finally {
 			if (request === token) request = null;
 		}
-	});
+	}
+	copy.addEventListener('click', () => void copyConfiguration());
 
 	function change(next: ConfigurationView, item?: ChemicalElement) {
 		if (item) {

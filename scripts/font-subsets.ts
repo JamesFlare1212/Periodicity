@@ -1,3 +1,5 @@
+import dmSans from '@fontsource-variable/dm-sans/unicode.json' with { type: 'json' };
+import spaceGrotesk from '@fontsource-variable/space-grotesk/unicode.json' with { type: 'json' };
 import type { Plugin } from 'vite';
 import subsetFont from 'subset-font';
 
@@ -12,11 +14,13 @@ const punctuation = ' !"#%\'()*+,-./:;=?[]| ³·×–—’“”…↑↓−';
 const fonts: Array<{
 	name: string;
 	family: string;
+	ranges: Record<string, string>;
 	weight: string;
 	characters: Record<string, string>;
 }> = [
 	{
 		name: 'dm-sans',
+		ranges: dmSans,
 		family: 'DM Sans Variable',
 		weight: '100 1000',
 		characters: {
@@ -26,6 +30,7 @@ const fonts: Array<{
 	},
 	{
 		name: 'space-grotesk',
+		ranges: spaceGrotesk,
 		family: 'Space Grotesk Variable',
 		weight: '300 700',
 		characters: { latin: alphabet + ' ()+,-.;[] ·×–—−' }
@@ -53,9 +58,8 @@ export function splitCoverage(source: string, characters: string) {
 	return { regular: regular.join(','), extra: extra.join(',') };
 }
 
-async function fontRules({ name, family, weight, characters }: (typeof fonts)[number]) {
+async function fontRules({ name, family, weight, characters, ranges }: (typeof fonts)[number]) {
 	const dir = `node_modules/@fontsource-variable/${name}`;
-	const ranges: Record<string, string> = await Bun.file(dir + '/unicode.json').json();
 	const face = (path: string, range: string) =>
 		`\n@font-face{font-family:"${family}";font-style:normal;font-weight:${weight};font-display:swap;src:url("../../${path}?no-inline") format("woff2");unicode-range:${range}}`;
 	let css = '';

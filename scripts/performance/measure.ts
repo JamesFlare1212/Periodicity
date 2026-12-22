@@ -195,5 +195,5 @@ try {
 	);
 } finally {
 	await browser.close();
-	for (const build of builds) build.server.stop(true);
+	await Promise.all(builds.map(({ server }) => server.stop(true)));
 }

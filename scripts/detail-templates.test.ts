@@ -3,7 +3,9 @@ import {
 	decodeDetail,
 	detailBatchSize,
 	detailBatchStart,
-	type DetailSeed
+	readRows,
+	readView,
+	readSeed
 } from '#lib/app/detail-fragment.js';
 import { detailFragments, groupDetails } from './detail-templates.js';
 
@@ -37,7 +39,7 @@ test('empty, identical and disjoint texts are lossless', () => {
 test('malformed frames and mismatched slot counts are rejected', () => {
 	const row = { title: '', description: '', slots: [''] };
 	for (const input of [undefined, {}, '', [], ['string', 1], ['', null]])
-		expect(() => decodeDetail(input, row)).toThrow('Invalid detail fragment');
+		expect(() => readSeed({ frame: input, rows: { 1: row } })).toThrow('Invalid detail fragment');
 	expect(() => decodeDetail(['a', 'b'], row)).toThrow('Invalid detail fragment');
 	expect(() => decodeDetail(['a'], { ...row, slots: ['first', 'extra'] })).toThrow(
 		'Invalid detail fragment'
@@ -54,12 +56,12 @@ test('seeds cover both neighbors and batches partition the catalog including bot
 	expect(parts.filter((p) => p.batch)).toHaveLength(Math.ceil(views.length / detailBatchSize));
 	for (const [index, { seed }] of parts.entries()) {
 		const n = index + 1;
-		const { frame, rows }: DetailSeed = JSON.parse(seed);
+		const { frame, rows } = readSeed(JSON.parse(seed));
 		const ids = [n - 1, n, n + 1].filter((i) => i > 0 && i <= views.length);
 		expect(Object.keys(rows).map(Number)).toEqual(ids);
 		for (const i of ids) expect(decodeDetail(frame, rows[i])).toEqual(views[i - 1]);
 		const start = detailBatchStart(n);
-		const batch = JSON.parse(parts[start - 1].batch!);
+		const batch = readRows(JSON.parse(parts[start - 1].batch!));
 		expect(decodeDetail(frame, batch[n])).toEqual(views[index]);
 		expect(Object.keys(batch).map(Number)).toEqual(
 			Array.from(
@@ -67,5 +69,24 @@ test('seeds cover both neighbors and batches partition the catalog including bot
 				(_, i) => start + i
 			)
 		);
+	}
+});
+
+test('rejects invalid navigation metadata and malformed detail rows before caching', () => {
+	const row = { title: 'Hydrogen', description: 'H', slots: ['one'] };
+	for (const input of [
+		null,
+		[],
+		'text',
+		{ 1: null },
+		{ 1: { ...row, title: false } },
+		{ 1: { ...row, slots: [1] } },
+		{ 1: { ...row, description: null } }
+	]) {
+		expect(() => readRows(input)).toThrow('Invalid detail fragment');
+		expect(() => readSeed({ frame: [''], rows: input })).toThrow('Invalid detail fragment');
+	}
+	for (const input of [null, row, { ...row, body: 1 }, { body: '<main/>' }]) {
+		expect(() => readView(input)).toThrow('Invalid page fragment');
 	}
 });

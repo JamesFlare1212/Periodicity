@@ -162,7 +162,7 @@
 
 ## 开发验证命令
 
-使用 `package.json` 指定的 Bun 版本。`bun run check` 通过 `bun check --no-script` 检查 TypeScript 和 TSX。`bun lint` 检查代码和 React Hooks，`bun fmt` 负责格式和 Tailwind 类名顺序。Vite 和 Playwright 都通过 Bun 运行。
+使用 `package.json` 指定的 Bun 版本。`bun run check` 增量检查本地 TypeScript 和 TSX，缓存文件 `tsconfig.bun-check.tsbuildinfo` 已由 Git 忽略。CI 用 `bun run check:ci` 强制全量检查。`bun run lint` 启用类型感知规则和 React Hooks 检查，任何警告或错误都会导致检查失败。`bun fmt` 负责格式和 Tailwind 类名顺序。Vite 和 Playwright 都通过 Bun 运行。
 
 ```sh
 bun test

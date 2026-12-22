@@ -31,9 +31,16 @@ function announcePage() {
 		announcement.textContent = document.title;
 }
 
+function historyEntry() {
+	const state: unknown = history.state;
+	return state && typeof state === 'object' && 'entry' in state && typeof state.entry === 'number'
+		? state.entry
+		: 0;
+}
+
 export function startNavigation(prepare: Prepare) {
 	let pending: AbortController | undefined;
-	let entry: number = history.state?.entry ?? 0;
+	let entry = historyEntry();
 	let current = new URL(location.href);
 	const positions = new Map<number, Position>();
 	history.scrollRestoration = 'manual';
@@ -59,7 +66,7 @@ export function startNavigation(prepare: Prepare) {
 		try {
 			const page = anchor ? null : await prepare(url, signal);
 			if (signal.aborted) return;
-			if (back) entry = history.state?.entry ?? 0;
+			if (back) entry = historyEntry();
 			else if (url.href !== location.href) {
 				history.pushState({ entry: entry + 1 }, '', url);
 				entry++;

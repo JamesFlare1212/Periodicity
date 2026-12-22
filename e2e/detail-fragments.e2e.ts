@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { detailBatchSize, detailBatchStart } from '#lib/app/detail-fragment.js';
+import { readRows, detailBatchSize, detailBatchStart } from '#lib/app/detail-fragment.js';
 import { elements } from '#lib/data/catalog.js';
 
 function visits(page: Page) {
@@ -70,8 +70,8 @@ test('first view includes both neighbors, then a single batch serves repeated vi
 		'href',
 		'/element/27/?configuration=shell'
 	);
-	expect(await chart!.evaluate((node) => node.isConnected)).toBe(true);
-	expect(await atom!.evaluate((node) => node.isConnected)).toBe(true);
+	expect(await chart.evaluate((node) => node.isConnected)).toBe(true);
+	expect(await atom.evaluate((node) => node.isConnected)).toBe(true);
 	expect(documents).toEqual(['/']);
 	expect(fragments).toEqual(['26/view.json', batch(28)]);
 });
@@ -120,11 +120,14 @@ for (const failure of ['missing', 'wrong count', 'wrong element', 'wrong metadat
 		await selectIron(page);
 		await page.route('**/element/' + batch(28), async (route) => {
 			if (failure === 'missing') return route.fulfill({ status: 404, body: '' });
-			const rows = await (await route.fetch()).json();
-			if (failure === 'wrong count') rows[28].slots = ['bad'];
-			if (failure === 'wrong element') rows[28] = rows[29];
-			if (failure === 'wrong metadata') rows[28].title = null;
-			await route.fulfill({ json: rows });
+			const rows = readRows(await (await route.fetch()).json());
+			const replacement =
+				failure === 'wrong count'
+					? { ...rows[28], slots: ['bad'] }
+					: failure === 'wrong element'
+						? rows[29]
+						: { ...rows[28], title: null };
+			await route.fulfill({ json: { ...rows, 28: replacement } });
 		});
 		await neighbor(page, 27);
 		await neighbor(page, 28);

@@ -23,7 +23,7 @@ function connectDescription(description: HTMLElement, signal: AbortSignal) {
 			retry.type = 'button';
 			retry.className = 'text-accent underline';
 			retry.textContent = 'Retry description';
-			retry.addEventListener('click', load);
+			retry.addEventListener('click', () => void load());
 			description.replaceChildren('Description unavailable. ', retry);
 		} else text(description, 'Loading description…');
 	}
@@ -36,7 +36,7 @@ function connectDescription(description: HTMLElement, signal: AbortSignal) {
 		try {
 			const response = await fetch(previewUrl, { signal, mode: 'same-origin' });
 			if (!response.ok) throw new Error('Description request failed');
-			const data = await response.json();
+			const data: unknown = await response.json();
 			if (
 				!Array.isArray(data) ||
 				data.length !== elements.length ||
@@ -51,7 +51,7 @@ function connectDescription(description: HTMLElement, signal: AbortSignal) {
 			if (!signal.aborted) render();
 		}
 	}
-	desktop.addEventListener('change', load, { signal });
+	desktop.addEventListener('change', () => void load(), { signal });
 	void load();
 	return (next: Element) => {
 		item = next;

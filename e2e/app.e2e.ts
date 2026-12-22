@@ -46,7 +46,9 @@ test('explore restores every URL control and mounts one table and preview', asyn
 test('consecutive explore updates retain the previous shallow URL state', async ({ page }) => {
 	await page.goto('/');
 	await ready(page);
-	await page.evaluate(() => Reflect.set(window, 'periodicityNavigationMarker', 'ready'));
+	await page.evaluate(() => {
+		document.documentElement.dataset.navigationMarker = 'ready';
+	});
 	await page.locator('button[data-element="1"]').click();
 	await expect(page).toHaveURL(/element=1(?:&|$)/);
 	await page.locator('button[data-element="2"]').click();
@@ -62,7 +64,7 @@ test('consecutive explore updates retain the previous shallow URL state', async 
 	expect(parameters.get('display')).toBe('phase');
 	expect(parameters.get('temperature')).toBe('600');
 	await expect(page.getByRole('heading', { name: 'Helium', exact: true })).toBeVisible();
-	expect(await page.evaluate(() => Reflect.get(window, 'periodicityNavigationMarker'))).toBe(
+	expect(await page.evaluate(() => document.documentElement.dataset.navigationMarker)).toBe(
 		'ready'
 	);
 });
@@ -72,7 +74,9 @@ test('consecutive trends changes preserve property, period, and visualization st
 }) => {
 	await page.goto('/trends/');
 	await ready(page);
-	await page.evaluate(() => Reflect.set(window, 'periodicityNavigationMarker', 'ready'));
+	await page.evaluate(() => {
+		document.documentElement.dataset.navigationMarker = 'ready';
+	});
 	await page.getByRole('button', { name: /^Density/ }).click();
 	await expect(page).toHaveURL(/property=density/);
 	await page.getByLabel('Show', { exact: true }).selectOption('3');
@@ -91,7 +95,7 @@ test('consecutive trends changes preserve property, period, and visualization st
 	expect(parameters.get('period')).toBe('3');
 	expect(parameters.has('view')).toBe(false);
 	await expect(page.getByLabel('Show', { exact: true })).toHaveValue('3');
-	expect(await page.evaluate(() => Reflect.get(window, 'periodicityNavigationMarker'))).toBe(
+	expect(await page.evaluate(() => document.documentElement.dataset.navigationMarker)).toBe(
 		'ready'
 	);
 });
@@ -139,7 +143,9 @@ test('calculator restores a hydrate URL and continues calculating without a relo
 	await expect(page.locator('[aria-label="Formula CuSO4·5H2O"]')).toBeVisible();
 	await expect(page.getByText('21 atoms in the formula', { exact: true })).toBeVisible();
 	await ready(page);
-	await page.evaluate(() => Reflect.set(window, 'periodicityNavigationMarker', 'ready'));
+	await page.evaluate(() => {
+		document.documentElement.dataset.navigationMarker = 'ready';
+	});
 	await page.getByLabel('Chemical formula', { exact: true }).fill('NaCl');
 	await page.getByRole('button', { name: 'Calculate', exact: true }).click();
 	await expect(page.locator('[aria-label="Formula NaCl"]')).toBeVisible();
@@ -148,7 +154,7 @@ test('calculator restores a hydrate URL and continues calculating without a relo
 	await page.getByRole('button', { name: 'Calculate', exact: true }).click();
 	await expect(page.locator('[aria-label="Formula Ca(OH)2"]')).toBeVisible();
 	expect(new URL(page.url()).searchParams.get('formula')).toBe('Ca(OH)2');
-	expect(await page.evaluate(() => Reflect.get(window, 'periodicityNavigationMarker'))).toBe(
+	expect(await page.evaluate(() => document.documentElement.dataset.navigationMarker)).toBe(
 		'ready'
 	);
 });
