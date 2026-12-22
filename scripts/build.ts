@@ -1,5 +1,5 @@
 import { renderAppTemplate, type InitialPage } from './app-template.js';
-import { groupDetails } from './detail-templates.js';
+import { detailFragments } from './detail-templates.js';
 import { prepareStyles } from './compact-styles.js';
 import { build, type Manifest } from 'vite';
 import { fragmentPath, matchPage } from '#lib/app/paths.js';
@@ -28,11 +28,11 @@ for (const path of paths) {
 	if (path.startsWith('/element/')) details.push({ path, view });
 	else fragments.set(path, JSON.stringify(view));
 }
-const groups = groupDetails(details.map(({ view }) => view.body));
-for (const [i, { path, view }] of details.entries()) {
-	const { title, description } = view;
-	fragments.set(path, JSON.stringify({ title, description, body: groups[i].seed }));
-	slots.set(path, JSON.stringify({ title, description, slots: groups[i].slots }));
+const groups = detailFragments(details.map(({ view }) => view));
+for (const [i, { path }] of details.entries()) {
+	const { seed, batch } = groups[i];
+	fragments.set(path, seed);
+	if (batch) slots.set(path, batch);
 }
 const version = Bun.hash(JSON.stringify([...templates, ...fragments, ...slots])).toString(36);
 for (const [path, value] of slots)
@@ -42,7 +42,8 @@ for (const [path, fragment] of fragments) {
 		templates.get(matchPage(path)!.name)!,
 		path,
 		preloadsFor(manifest, path),
-		version
+		version,
+		path.startsWith('/element/') ? fragment : undefined
 	);
 	await Bun.write(`build${path}index.html`, await compact(html));
 	await Bun.write('build' + fragmentPath(version, path), fragment);

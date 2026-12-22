@@ -22,9 +22,9 @@ export function atomRenderer(svg: SVGSVGElement) {
 				? 'fill-none stroke-muted stroke-[0.9] [stroke-opacity:0.42]'
 				: 'fill-(--element-color)';
 			if (circle.getAttribute('class') !== cls) circle.setAttribute('class', cls);
-			circle.setAttribute('cx', String(x));
-			circle.setAttribute('cy', String(y));
-			circle.setAttribute('r', String(r));
+			if (circle.getAttribute('cx') !== String(x)) circle.setAttribute('cx', String(x));
+			if (circle.getAttribute('cy') !== String(y)) circle.setAttribute('cy', String(y));
+			if (circle.getAttribute('r') !== String(r)) circle.setAttribute('r', String(r));
 		}
 		shells.forEach((count, shell) => {
 			point(true, 180, 180, radius(shell));

@@ -29,14 +29,14 @@ export function connectConfiguration(
 	element: ChemicalElement,
 	onChange?: (view: ConfigurationView) => void
 ) {
-	const result = getElectronConfiguration(element);
-	const full = result.status === 'available';
+	let result = getElectronConfiguration(element);
+
 	const buttons = viewer.querySelectorAll<HTMLButtonElement>('.view-switch button');
 	const copy = find<HTMLButtonElement>(viewer, '.copy-button');
 	const label = find(copy, 'span');
 	const feedback = find(viewer, '.copy-feedback');
 	const content = find(viewer, '[data-notation]');
-	let view: ConfigurationView = full ? 'full' : 'short';
+	let view: ConfigurationView = result.status === 'available' ? 'full' : 'short';
 	let request: symbol | null = null;
 
 	function copyState(state: 'idle' | 'pending' | 'copied' | 'failed') {
@@ -68,9 +68,18 @@ export function connectConfiguration(
 		}
 	});
 
-	function change(next: ConfigurationView, force = false) {
+	function change(next: ConfigurationView, item?: ChemicalElement) {
+		if (item) {
+			if (item !== element) {
+				element = item;
+				result = getElectronConfiguration(item);
+			}
+			viewer.style.setProperty('--configuration-color', categoryById[item.category].color);
+		}
+		const current = result;
+		const full = current.status === 'available';
 		const active = full ? next : 'short';
-		if (view === active && !force && content.hasChildNodes()) return;
+		if (view === active && !item && content.hasChildNodes()) return;
 		view = active;
 		request = null;
 		copyState('idle');
@@ -81,10 +90,10 @@ export function connectConfiguration(
 		text(find(viewer, '[data-heading]'), configurationHeadings[view]);
 		content.replaceChildren();
 		content.className = view === 'shell' ? '' : notationStyle;
-		if (!full || view === 'short') content.append(notation(result.short));
-		else if (view === 'full') showOrbitals(content, result.orbitals);
+		if (!full || view === 'short') content.append(notation(current.short));
+		else if (view === 'full') showOrbitals(content, current.orbitals);
 		else
-			for (const shell of result.shells) {
+			for (const shell of current.shells) {
 				const row = clone(viewer, 'shell-row');
 				text(find(row, '[data-level]'), 'n = ' + shell.n);
 				showOrbitals(find(row, '[data-orbitals]'), shell.orbitals);
@@ -92,13 +101,13 @@ export function connectConfiguration(
 				content.append(row);
 			}
 		const description = find(viewer, '[data-core-description]');
-		if (full && result.coreSymbol) {
+		if (full && current.coreSymbol) {
 			const core = document.createElement('strong');
 			core.className = 'font-medium text-ink';
-			core.textContent = '[' + result.coreSymbol + ']';
+			core.textContent = '[' + current.coreSymbol + ']';
 			description.replaceChildren(
 				core,
-				` represents ${result.coreElectrons} core electrons. ` +
+				` represents ${current.coreElectrons} core electrons. ` +
 					(view === 'full' ? 'The full view shows them explicitly.' : '')
 			);
 		} else
@@ -106,16 +115,16 @@ export function connectConfiguration(
 				description,
 				full
 					? 'All electrons are already written explicitly.'
-					: result.reason + ' The original notation is shown.'
+					: current.reason + ' The original notation is shown.'
 			);
 		const total = find(viewer, '[data-electron-total]');
 		total.hidden = !full;
-		if (full) text(find(total, 'strong'), result.totalElectrons);
+		if (full) text(find(total, 'strong'), current.totalElectrons);
 		text(
 			find(total, '[data-order]'),
 			view === 'shell' ? 'Shell grouping, not filling order' : 'Orbital order preserved from source'
 		);
-		find(viewer, '[data-mismatch]').hidden = !full || view !== 'shell' || result.shellsMatch;
+		find(viewer, '[data-mismatch]').hidden = !full || view !== 'shell' || current.shellsMatch;
 	}
 
 	for (const button of buttons)
@@ -124,8 +133,7 @@ export function connectConfiguration(
 			onChange?.(view);
 		});
 	if (!onChange) {
-		viewer.style.setProperty('--configuration-color', categoryById[element.category].color);
-		change(view, true);
+		change(view, element);
 	}
 	return change;
 }

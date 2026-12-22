@@ -1,4 +1,9 @@
-import { decodeDetail } from '#lib/app/detail-fragment.js';
+import {
+	decodeDetail,
+	detailBatchStart,
+	detailBatchSize,
+	type DetailSeed
+} from '#lib/app/detail-fragment.js';
 import { fragmentPath } from '#lib/app/paths.js';
 import { paths } from './prerender.js';
 
@@ -81,18 +86,37 @@ for (const path of [...paths, '/404.html']) {
 	version = revision;
 	if (path !== '/404.html') {
 		if (!modules.size) throw new Error(`${path} has no route preload.`);
-		const fragment = await Bun.file('build' + fragmentPath(revision, path)).json();
+		let fragment = await Bun.file('build' + fragmentPath(revision, path)).json();
 		if (path.startsWith('/element/')) {
-			const delta = await Bun.file('build' + fragmentPath(revision, path, true)).json();
-			const { body, frame } = decodeDetail(fragment.body);
+			const n = Number(path.split('/')[2]);
+			const start = detailBatchStart(n);
+			const { frame, rows }: DetailSeed = fragment;
 			shared ??= frame;
-			fragment.body = body;
+			const inline = (await file.text()).match(
+				/<script id="detail-data" type="application\/json">([^<]+)<\/script>/
+			)?.[1];
 			if (
-				JSON.stringify(shared) !== JSON.stringify(frame) ||
-				delta.title !== fragment.title ||
-				delta.description !== fragment.description ||
-				decodeDetail(delta.slots, shared).body !== body
+				!inline ||
+				JSON.stringify(JSON.parse(inline)) !== JSON.stringify(fragment) ||
+				JSON.stringify(shared) !== JSON.stringify(frame)
 			)
+				throw new Error(`Invalid embedded detail for ${path}`);
+			const batch = await Bun.file(
+				'build' + fragmentPath(revision, `/element/${start}/`, true)
+			).json();
+			const expected = [n - 1, n, n + 1].filter((i) => i > 0 && i <= 118);
+			if (
+				Object.keys(rows).join() !== expected.join() ||
+				Object.keys(batch).length !== Math.min(detailBatchSize, 119 - start)
+			)
+				throw new Error(`Invalid detail coverage for ${path}`);
+			for (const i of expected) {
+				const neighbor = decodeDetail(frame, rows[i]);
+				if (!neighbor.body.includes(`id="element-title" data-number="${i}"`))
+					throw new Error(`Incorrect neighbor ${i} in ${path}`);
+			}
+			fragment = decodeDetail(frame, rows[n]);
+			if (JSON.stringify(decodeDetail(shared, batch[n])) !== JSON.stringify(fragment))
 				throw new Error('Invalid detail fragments');
 		}
 		if (

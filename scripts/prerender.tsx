@@ -38,7 +38,8 @@ export async function prerender(
 	template: string,
 	path: string,
 	preloads: string[] = [],
-	version?: string
+	version?: string,
+	detail?: string
 ) {
 	const page = await loadPage(new URL(path, 'https://periodicity.example'));
 	const markup = renderToStaticMarkup(<App page={page} />);
@@ -61,6 +62,11 @@ export async function prerender(
 			element(root) {
 				if (version) root.setAttribute('data-views', version);
 				root.setInnerContent(markup, { html: true });
+				if (detail)
+					root.after(
+						`<script id="detail-data" type="application/json">${detail.replaceAll('<', '\\u003c')}</script>`,
+						{ html: true }
+					);
 			}
 		});
 	return rewriter.transform(new Response(template)).text();

@@ -2,7 +2,7 @@
 
 The benchmark compares static builds in the same Playwright Chromium process. The production site only needs a static host. The measurement script starts temporary loopback servers for the directories you pass, closes them at the end, and writes a JSON report to stdout. Progress and a readable summary go to stderr.
 
-The [latest measurements](optimization-results.md) compare the business logic changes with the prior optimized worktree and the earlier Git revision separately.
+The [detail navigation results](detail-navigation-results.md) compare the original React build, the prior optimized version and the current implementation. The [earlier measurements](optimization-results.md) cover the first two rounds of optimization.
 
 ## Reproducing a comparison
 
@@ -44,7 +44,7 @@ DETAIL_TOUR=1 bun run perf /path/to/previous/build build > /tmp/periodicity-elem
 DETAIL_TOUR=1 ENCODING=br bun run perf build > /tmp/periodicity-elements-br.json
 ```
 
-This mode runs one discarded warm-up and one measured session by default. It starts at `/?element=1`, opens hydrogen and follows each next-element link. Every step checks the new element number, URL, outstanding requests and document continuity. For each sample, `result.detailBytes[0]` contains the starting page cost and `result.detailBytes[n]` includes the first n details. This is a separate workload from the five cold starts and the short navigation sequence.
+This mode runs one discarded warm-up and one measured session by default. It starts at `/?element=1`, opens hydrogen and follows each next-element link. Every step checks the new element name, URL and document continuity. It waits for pending responses, including any requests for the next batch, before recording bytes. For each sample, `result.detailBytes[0]` contains the starting page cost and `result.detailBytes[n]` includes the first n details. This is a separate workload from the five cold starts and the short navigation sequence.
 
 ## Reading the report
 
@@ -63,7 +63,9 @@ React DOM renders complete pages and versioned navigation fragments at build tim
 
 The build subsets both local variable fonts while retaining source fonts for additional characters. It rewrites static Tailwind utility names consistently in HTML, templates, navigation fragments, and the stylesheet. Keep full class names in TypeScript and include new template locations in the Tailwind scan paths. After changing markup, verify both direct and in-app entry, including back navigation.
 
-The first element fragment carries alternating variable and shared strings. The controller keeps the shared strings for this build version. Other elements use one shorter response per distinct route. Returning to the first detail uses its original fragment URL. Static entry documents remain complete.
+The first element fragment supplies a shared template, the current element and its adjacent elements. Direct entry documents include the same data as inert JSON and keep their complete HTML. Additional details share a batch file for each set of 12 atomic numbers, starting at 1. Only 10 batch files cover the catalog. After a move to an adjacent element, the browser prepares one more page in the same direction. This can start a batch download even if the reader stops there. A visit to just one element does not start a batch download. Clicks share in-flight requests. The next navigation drops any unused prepared view. Only the data rows remain cached for that document. A missing or invalid response falls back to the direct page.
+
+Switching between details preserves the chart, atom SVG and configuration controls. The controller refreshes their state and replaces only the changed sections marked with `data-detail-part`. The test suite compares these transitions to the static documents across the catalog. The initial payload can be larger, and crossing a batch boundary may still need a network request.
 
 ## Historical reference run before the business logic changes
 

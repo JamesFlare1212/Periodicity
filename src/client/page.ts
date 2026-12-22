@@ -1,5 +1,4 @@
 import type { ViewLinkWriter } from '#lib/app/view-link.js';
-import type { TrendId } from '#lib/data/metadata.js';
 
 export interface PageContext {
 	root: HTMLElement;
@@ -7,10 +6,11 @@ export interface PageContext {
 	signal: AbortSignal;
 	write: ViewLinkWriter;
 	navigate: (path: string) => void;
-	session: { comparison: number[]; detailTrend: TrendId };
+	session: { comparison: number[] };
 }
 
-export type Connect = (context: PageContext) => void | ((url: URL) => void);
+export type Restore = (url: URL, detail?: HTMLElement) => void;
+export type Connect = (context: PageContext) => void | Restore;
 
 export function controller(name: string | undefined): Promise<{ default: Connect }> {
 	switch (name) {

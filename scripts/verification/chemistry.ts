@@ -93,7 +93,7 @@ export function formulas(reference = referenceMass) {
 	}
 	const before = reads(reference);
 	const after = reads(calculateMolarMass);
-	assert.equal(before, 2 * masses.length);
+	assert.equal(reads(referenceMass), 2 * masses.length);
 	assert.equal(after, masses.length);
 	return { checked, invalid, reads: { before, after } };
 }

@@ -18,8 +18,12 @@ export default defineConfig(({ isPreview }) => ({
 					includeDependenciesRecursively: false,
 					groups: [
 						{
-							name: 'configuration',
-							test: /\/src\/.*\/(?:atom|atom-geometry|configuration|notation|electron-configuration)\.ts$/
+							name: 'metadata',
+							test: /\/src\/(?:lib\/(?:data\/(?:metadata|types|masses|generated\/masses\.generated)|app\/view-state|chemistry\/formula-text|components\/calculator\/presentation)|client\/formula)\.(?:ts|json)$/
+						},
+						{
+							name: 'table',
+							test: /\/src\/.*\/(?:atom|atom-geometry|configuration|notation|electron-configuration|table|table-style|element-navigation|element-display|search|focus|classes)\.ts$/
 						}
 					]
 				}

@@ -1,3 +1,5 @@
+import { detailBatchSize, type DetailRow } from '#lib/app/detail-fragment.js';
+
 export function groupDetails(bodies: readonly string[]) {
 	if (!bodies.length) return [];
 	let common = bodies[0].split(/(?<=>)/).filter((s) => s.length >= 20);
@@ -40,8 +42,26 @@ export function groupDetails(bodies: readonly string[]) {
 	}
 	return bodies.map((body, i) => {
 		const values = slots[i];
-		const parts = values.flatMap((s, j) => [s, frame[j]]);
-		if (parts.join('') !== body) throw new Error('Invalid detail grouping');
-		return { seed: parts, slots: values };
+		if (values.map((s, j) => s + frame[j]).join('') !== body)
+			throw new Error('Invalid detail grouping');
+		return { frame, slots: values };
 	});
+}
+
+export function detailFragments(
+	views: readonly { title: string; description: string; body: string }[]
+) {
+	const groups = groupDetails(views.map((view) => view.body));
+	const rows: DetailRow[] = views.map(({ title, description }, i) => ({
+		title,
+		description,
+		slots: groups[i].slots
+	}));
+	function range(start: number, end: number) {
+		return Object.fromEntries(rows.slice(start, end).map((row, i) => [start + i + 1, row]));
+	}
+	return groups.map(({ frame }, i) => ({
+		seed: JSON.stringify({ frame, rows: range(Math.max(0, i - 1), i + 2) }),
+		batch: i % detailBatchSize === 0 ? JSON.stringify(range(i, i + detailBatchSize)) : undefined
+	}));
 }

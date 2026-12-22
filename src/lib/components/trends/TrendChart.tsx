@@ -42,7 +42,10 @@ export default function TrendChart({
 		tickLabel,
 		path
 	} = chartLayout(chartItems, trend, compact);
-	const selectedElement = chartItems.find((item) => item.number === active) ?? chartItems[0];
+	const selectedElement =
+		fragment && compact
+			? chartItems[0]
+			: (chartItems.find((item) => item.number === active) ?? chartItems[0]);
 	const selectedValue = selectedElement ? getTrendValue(selectedElement, trend) : null;
 	return (
 		<div
@@ -164,7 +167,7 @@ export default function TrendChart({
 								y1={top}
 								y2={height - bottom}
 							/>
-							{selectedValue !== null && (
+							{!fragment && selectedValue !== null && (
 								<>
 									<circle
 										data-ring=""

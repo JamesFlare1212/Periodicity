@@ -146,7 +146,7 @@ Use Tab to enter or leave the element tiles, arrow keys to move within them, and
 
 `bun run build` writes a fully prerendered static site to `build/`. Serve that directory with a static host that supports directory index files. Every element has its own HTML page at `/element/1/` through `/element/118/`, preserving the original numeric routes.
 
-Deploy the entire directory, including `_app/views/`. That directory holds versioned JSON fragments for in-app navigation. Each element needs both `view.json` for the first detail visit and `slots.json` for later visits with the shared template. Enable gzip or Brotli for HTML, JavaScript, CSS, and JSON. Versioned assets can be cached long term. Allow HTML to revalidate so it can find each new release.
+Deploy the entire directory, including `_app/views/`. That directory holds versioned JSON fragments for in-app navigation. Each element has a `view.json` with a shared template and its nearest neighbors. Later visits use `slots.json` files in groups of 12, beginning at element 1, 13, 25, and so on. Enable gzip or Brotli for HTML, JavaScript, CSS, and JSON. Versioned assets can be cached long term. Allow HTML to revalidate so it can find each new release.
 
 The build also emits `404.html`. Configure your host to serve it for unknown paths. Do not deploy the source tree or Vite development server as the production site.
 
@@ -175,7 +175,7 @@ docs/                      Developer guide, design notes, prototype, and screens
 
 Bun renders every route to HTML with React DOM at build time. In development Vite renders the same components for each request. In production the browser downloads TypeScript compiled to JavaScript for the current page and its shared dependencies. The controllers attach to the existing markup without shipping the React DOM runtime. Shared links initialize from the URL while the default content stays hidden. Each production page includes only its own startup query logic. The bootstrap and page controllers use the same parsers in [view-state.ts](src/lib/app/view-state.ts).
 
-The [client router](src/lib/app/navigation.ts) handles same-origin navigation, hash links, and browser history. It loads versioned fragments for new routes and reuses the original document URL on return, allowing an HTTP cache hit. A missing fragment falls back to a full navigation. The client keeps the selected trend between neighboring elements and the comparison selection across pages in the same session. Individual interactions replace the current URL with complete view state. Each write checks that its source page and request are still current before changing history.
+The [client router](src/lib/app/navigation.ts) handles same-origin navigation, hash links, and browser history. It loads versioned fragments for new routes. A direct element entry includes its own detail data. The router can reuse the original document URL for other entry pages. A missing fragment falls back to a full navigation. The client keeps the selected trend between neighboring elements and the comparison selection across pages in the same session. Individual interactions replace the current URL with complete view state. Each write checks that its source page and request are still current before changing history.
 
 The explorer and comparison picker share `PeriodicTable.tsx`, `ElementButton.tsx`, layout controls, and keyboard navigation. The explorer mounts one set of 118 tiles and one preview; CSS adapts that same tree for the desktop table, mobile grid, and mobile table. Bun unit tests live beside the modules they protect; browser tests live in `e2e/`.
 
@@ -193,7 +193,7 @@ DETAIL_TOUR=1 bun run perf build > /tmp/periodicity-elements.json
 bun scripts/verification/check.ts
 ```
 
-The detail tour visits all 118 elements in order. The [optimization results](docs/optimization-results.md) separate the network impact of that long session from a short visit. The [proofs and assumptions](docs/optimization-proof.md) describe the models behind the algorithms.
+The detail tour visits all 118 elements in order. The [detail navigation results](docs/detail-navigation-results.md) compare the network impact of that long session with shorter visits. The [earlier measurements](docs/optimization-results.md) document the previous implementation. The [proofs and assumptions](docs/optimization-proof.md) describe the models behind the algorithms.
 
 ### Styling and design prototype
 

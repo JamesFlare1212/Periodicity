@@ -1,11 +1,15 @@
-import { decodeDetail } from '#lib/app/detail-fragment.js';
+import {
+	decodeDetail,
+	detailBatchSize,
+	detailBatchStart,
+	type DetailSeed
+} from '#lib/app/detail-fragment.js';
 import { directoryPath, matchPage, fragmentPath } from '#lib/app/paths.js';
 import { startNavigation, scrollToHash } from '#lib/app/navigation.js';
 import { createViewLinkWriter } from '#lib/app/view-link.js';
 import { markAppReady } from '#lib/app/initial-view.js';
 import { saveTheme, type Theme } from '#lib/app/theme.js';
-import { VIEW_DEFAULTS } from '#lib/app/view-state.js';
-import { controller, type Connect, type PageContext } from './client/page.js';
+import { controller, type Connect, type PageContext, type Restore } from './client/page.js';
 import { find, text } from './client/dom.js';
 
 function setupTheme() {
@@ -33,33 +37,75 @@ function updateHeader(path: string) {
 
 const entry = new URL(location.href);
 const initialPath = directoryPath(location.pathname);
-let details: { version: string; path: string; frame: readonly string[] } | undefined;
+let version: string | undefined;
+let details: DetailSeed | undefined;
+const batches = new Map<number, Promise<void>>();
+let prepared: { path: string; page: ReturnType<typeof fetchPage> } | undefined;
 
-async function fetchPage(path: string, signal: AbortSignal) {
-	const version = document.getElementById('app')?.dataset.views;
-	if (version && path !== initialPath) {
-		const detail = path.startsWith('/element/');
-		const parts =
-			detail && details?.version === version && path !== details.path ? details.frame : undefined;
-		const response = await fetch(fragmentPath(version, path, !!parts), {
-			mode: 'same-origin',
-			signal
-		});
-		if (!response.ok || !response.headers.get('Content-Type')?.includes('application/json'))
-			throw new Error('Page unavailable');
-		const data = await response.json();
-		signal.throwIfAborted();
-		const { title, description } = data;
-		const decoded = detail ? decodeDetail(parts ? data.slots : data.body, parts) : undefined;
-		const html = decoded?.body ?? data.body;
+function prepareNeighbor(next: number) {
+	if (!version || next < 1 || next > 118) return;
+	const path = `/element/${next}/`;
+	const page = fetchPage(path);
+	prepared = { path, page };
+	page.catch(() => {
+		if (prepared?.page === page) prepared = undefined;
+	});
+}
+
+async function readFragment(path: string, signal?: AbortSignal) {
+	const response = await fetch(path, { mode: 'same-origin', signal });
+	if (!response.ok || !response.headers.get('Content-Type')?.includes('application/json'))
+		throw new Error('Page unavailable');
+	const data = await response.json();
+	signal?.throwIfAborted();
+	return data;
+}
+
+async function loadDetail(version: string, number: number, signal?: AbortSignal) {
+	const inline = document.getElementById('detail-data');
+	if (!details && inline) details = JSON.parse(inline.textContent!);
+	const seed: DetailSeed =
+		details ?? (await readFragment(fragmentPath(version, `/element/${number}/`), signal));
+	signal?.throwIfAborted();
+	const { frame, rows } = seed;
+	if (!rows[number] && details) {
+		const start = detailBatchStart(number);
+		let request = batches.get(start);
+		if (!request) {
+			request = readFragment(fragmentPath(version, `/element/${start}/`, true))
+				.then((batch) => {
+					for (let i = start; i < start + detailBatchSize; i++)
+						if (batch[i] && !rows[i]) rows[i] = batch[i];
+				})
+				.finally(() => batches.delete(start));
+			batches.set(start, request);
+		}
+		await request;
+		signal?.throwIfAborted();
+	}
+	const page = decodeDetail(frame, rows[number]);
+	details = seed;
+	return page;
+}
+
+async function fetchPage(path: string, signal?: AbortSignal) {
+	const number = matchPage(path)?.number;
+	if (version && (number || path !== initialPath)) {
+		const {
+			title,
+			description,
+			body: html
+		} = number
+			? await loadDetail(version, number, signal)
+			: await readFragment(fragmentPath(version, path), signal);
 		if (typeof html !== 'string' || typeof title !== 'string' || typeof description !== 'string')
 			throw new Error('Invalid page fragment');
 		const body = new DOMParser().parseFromString(html, 'text/html').body;
-		if (decoded) {
-			const id = body.querySelector('#element-title')?.getAttribute('data-number');
-			if (path !== `/element/${id}/`) throw new Error('Unexpected detail page');
-			if (!parts) details = { version, path, frame: decoded.frame };
-		}
+		if (
+			number &&
+			body.querySelector<HTMLElement>('#element-title')?.dataset.number !== String(number)
+		)
+			throw new Error('Unexpected detail page');
 		return { title, description, body };
 	}
 	const response = await fetch(initialPath === path ? entry : path, {
@@ -78,15 +124,15 @@ async function fetchPage(path: string, signal: AbortSignal) {
 }
 
 async function start() {
+	version = document.getElementById('app')?.dataset.views;
 	setupTheme();
 	const root = find(document, '#main');
 	const session: PageContext['session'] = {
-		comparison: [],
-		detailTrend: VIEW_DEFAULTS.trends.property
+		comparison: []
 	};
 	let current = initialPath;
 	let active: AbortController | undefined;
-	let restore: (url: URL) => void;
+	let restore: Restore;
 	const initial = await controller(matchPage(current)?.name);
 	const navigation = startNavigation(prepare);
 	function mount(url: URL, connect: Connect) {
@@ -108,28 +154,37 @@ async function start() {
 		);
 		signal.addEventListener('abort', () => write.dispose(), { once: true });
 		const sync = connect({ root, url, signal, write, navigate: navigation.navigate, session });
-		restore = (next: URL) => {
+		restore = (next, detail) => {
 			write.invalidate();
-			sync?.(next);
+			sync?.(next, detail);
 		};
 	}
 	async function prepare(url: URL, signal: AbortSignal) {
 		const path = directoryPath(url.pathname);
-		const name = matchPage(path)?.name;
+		const route = matchPage(path);
 		if (path === current) return () => restore(url);
-		const [{ default: connect }, page] = await Promise.all([
-			controller(name),
-			fetchPage(path, signal)
+		const previous = matchPage(current)?.number;
+		const number = route?.number;
+		const reuse = previous !== undefined && number !== undefined;
+		const [module, page] = await Promise.all([
+			reuse ? null : controller(route?.name),
+			prepared?.path === path ? prepared.page : fetchPage(path, signal)
 		]);
 		return () => {
-			active?.abort();
+			prepared = undefined;
 			current = path;
 			document.title = page.title;
 			find<HTMLMetaElement>(document, 'meta[name=description]').content = page.description;
+			if (reuse) {
+				restore(url, page.body);
+				const step = number - previous;
+				if (Math.abs(step) === 1) prepareNeighbor(number + step);
+				return;
+			}
+			active?.abort();
 			root.replaceChildren(...page.body.childNodes);
 			updateHeader(path);
-			if (name !== 'ElementDetails') session.detailTrend = VIEW_DEFAULTS.trends.property;
-			mount(url, connect);
+			mount(url, module!.default);
 		};
 	}
 	const url = new URL(location.href);

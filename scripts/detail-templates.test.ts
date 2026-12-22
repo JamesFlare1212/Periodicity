@@ -1,6 +1,11 @@
 import { expect, test } from 'bun:test';
-import { decodeDetail } from '#lib/app/detail-fragment.js';
-import { groupDetails } from './detail-templates.js';
+import {
+	decodeDetail,
+	detailBatchSize,
+	detailBatchStart,
+	type DetailSeed
+} from '#lib/app/detail-fragment.js';
+import { detailFragments, groupDetails } from './detail-templates.js';
 
 test('any first detail can supply the frame for all the other details', () => {
 	const tag = '<div class="repeated-section">';
@@ -10,12 +15,10 @@ test('any first detail can supply the frame for all the other details', () => {
 		tag + '</div>' + tag + '💧</div>'
 	];
 	const encoded = groupDetails(pages);
-	for (const [i, { seed }] of encoded.entries()) {
-		const { body, frame } = decodeDetail(JSON.parse(JSON.stringify(seed)));
-		expect(body).toBe(pages[i]);
+	for (const { frame } of encoded) {
 		expect(frame.join('')).toContain(tag);
 		for (const [j, { slots }] of encoded.entries()) {
-			expect(decodeDetail(JSON.parse(JSON.stringify(slots)), frame).body).toBe(pages[j]);
+			expect(decodeDetail(frame, { title: '', description: '', slots }).body).toBe(pages[j]);
 		}
 	}
 });
@@ -23,15 +26,46 @@ test('any first detail can supply the frame for all the other details', () => {
 test('empty, identical and disjoint texts are lossless', () => {
 	expect(groupDetails([])).toEqual([]);
 	for (const pages of [[''], ['one', 'one'], ['first', 'z', '']]) {
-		const [first, ...rest] = groupDetails(pages);
-		const { body, frame } = decodeDetail(first.seed);
-		expect([body, ...rest.map(({ slots }) => decodeDetail(slots, frame).body)]).toEqual(pages);
+		expect(
+			groupDetails(pages).map(
+				({ frame, slots }) => decodeDetail(frame, { title: '', description: '', slots }).body
+			)
+		).toEqual(pages);
 	}
 });
 
-test('malformed seeds and mismatched slot counts are rejected', () => {
-	for (const input of [undefined, {}, '', [], ['odd'], ['string', 1], ['', null]])
-		expect(() => decodeDetail(input)).toThrow('Invalid detail fragment');
-	expect(() => decodeDetail(['first'], ['a', 'b'])).toThrow('Invalid detail fragment');
-	expect(() => decodeDetail(['first', 'extra'], ['a'])).toThrow('Invalid detail fragment');
+test('malformed frames and mismatched slot counts are rejected', () => {
+	const row = { title: '', description: '', slots: [''] };
+	for (const input of [undefined, {}, '', [], ['string', 1], ['', null]])
+		expect(() => decodeDetail(input, row)).toThrow('Invalid detail fragment');
+	expect(() => decodeDetail(['a', 'b'], row)).toThrow('Invalid detail fragment');
+	expect(() => decodeDetail(['a'], { ...row, slots: ['first', 'extra'] })).toThrow(
+		'Invalid detail fragment'
+	);
+});
+
+test('seeds cover both neighbors and batches partition the catalog including both edges', () => {
+	const views = Array.from({ length: 118 }, (_, i) => ({
+		title: 'Element ' + (i + 1),
+		description: String(i),
+		body: `<h1>Element ${i + 1}</h1>`
+	}));
+	const parts = detailFragments(views);
+	expect(parts.filter((p) => p.batch)).toHaveLength(Math.ceil(views.length / detailBatchSize));
+	for (const [index, { seed }] of parts.entries()) {
+		const n = index + 1;
+		const { frame, rows }: DetailSeed = JSON.parse(seed);
+		const ids = [n - 1, n, n + 1].filter((i) => i > 0 && i <= views.length);
+		expect(Object.keys(rows).map(Number)).toEqual(ids);
+		for (const i of ids) expect(decodeDetail(frame, rows[i])).toEqual(views[i - 1]);
+		const start = detailBatchStart(n);
+		const batch = JSON.parse(parts[start - 1].batch!);
+		expect(decodeDetail(frame, batch[n])).toEqual(views[index]);
+		expect(Object.keys(batch).map(Number)).toEqual(
+			Array.from(
+				{ length: Math.min(detailBatchSize, views.length - start + 1) },
+				(_, i) => start + i
+			)
+		);
+	}
 });

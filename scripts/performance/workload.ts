@@ -124,14 +124,15 @@ export async function navigate() {
 	}
 }
 
-export async function openNextDetail(number: number) {
-	const selector = number === 1 ? '.details-link' : '[data-neighbor="' + number + '"]';
+export async function openNextDetail({ number, name }: { number: number; name: string }) {
+	const selector =
+		number === 1 ? '.details-link' : '.neighbor-nav a[href="/element/' + number + '/"]';
 	const link = document.querySelector<HTMLAnchorElement>(selector);
 	const path = '/element/' + number + '/';
 	if (link?.pathname !== path) throw new Error('Missing link to ' + path);
 	link.click();
 	const deadline = performance.now() + 10000;
-	while (document.querySelector<HTMLElement>('#element-title')?.dataset.number !== String(number)) {
+	while (document.querySelector('#element-title')?.textContent?.trim() !== name) {
 		if (performance.now() > deadline) throw new Error('Navigation failed at ' + path);
 		await new Promise(requestAnimationFrame);
 	}

@@ -38,6 +38,7 @@ export default function ElementDetails({ element }: { element: Element }) {
 		<>
 			<dt className="text-xs leading-normal text-muted">{label}</dt>
 			<dd
+				data-detail-part=""
 				className={classes(
 					'mt-[9px] leading-[1.4] wrap-anywhere tabular-nums',
 					typeof value === 'string' ? 'pt-[3px] text-base' : 'font-display'
@@ -94,7 +95,10 @@ export default function ElementDetails({ element }: { element: Element }) {
 			style={{ '--element-color': category.color, '--element-bg': category.background }}
 		>
 			<p className="text-muted" role="status" data-link-notice="" hidden></p>
-			<div className="mb-8 flex items-center justify-between gap-5 max-sm:mb-[21px] max-sm:gap-2.5">
+			<div
+				data-detail-part=""
+				className="mb-8 flex items-center justify-between gap-5 max-sm:mb-[21px] max-sm:gap-2.5"
+			>
 				<a
 					className="inline-flex min-h-11 items-center gap-2 rounded-sm text-sm text-muted hover:text-ink"
 					href="/"
@@ -112,7 +116,10 @@ export default function ElementDetails({ element }: { element: Element }) {
 				className="grid grid-cols-[215px_minmax(0,1fr)_320px] items-center gap-9 pb-9.5 max-[1181px]:grid-cols-[190px_minmax(0,1fr)_250px] max-[1181px]:gap-6 max-[921px]:grid-cols-[180px_minmax(0,1fr)] max-[921px]:items-start max-sm:grid-cols-[112px_minmax(0,1fr)] max-sm:gap-[17px] max-sm:pb-7"
 				aria-labelledby="element-title"
 			>
-				<div className="flex min-h-[267px] flex-col rounded-xl border border-(--element-color) bg-(--element-bg) px-5 py-[19px] text-(--element-color) max-[1181px]:min-h-[245px] max-sm:row-start-1 max-sm:row-end-3 max-sm:min-h-44 max-sm:rounded-[9px] max-sm:p-3">
+				<div
+					data-detail-part=""
+					className="flex min-h-[267px] flex-col rounded-xl border border-(--element-color) bg-(--element-bg) px-5 py-[19px] text-(--element-color) max-[1181px]:min-h-[245px] max-sm:row-start-1 max-sm:row-end-3 max-sm:min-h-44 max-sm:rounded-[9px] max-sm:p-3"
+				>
 					<div className="specimen-top flex items-center justify-between text-lg tabular-nums max-sm:text-label">
 						<span>{element.number}</span>
 						<span className="text-right font-sans text-xs leading-[1.35] max-sm:text-[9px]">
@@ -129,7 +136,7 @@ export default function ElementDetails({ element }: { element: Element }) {
 					</span>
 					<span className="mt-[3px] text-2xs max-sm:text-[9px]">Atomic mass · u</span>
 				</div>
-				<div className="max-sm:contents">
+				<div data-detail-part="" className="max-sm:contents">
 					<span className="inline-flex items-center gap-2 text-label text-(--element-color) max-sm:gap-1.5 max-sm:self-end max-sm:text-2xs">
 						<span className="h-1.5 w-1.5 rounded-full bg-current" />
 						{category?.label ?? text(element.category)}
@@ -248,17 +255,19 @@ export default function ElementDetails({ element }: { element: Element }) {
 				</section>
 			</div>
 			<section className="px-0 pt-0 pb-8" aria-labelledby="notes-heading">
-				<h2 className={sectionTitle} id="notes-heading">
+				<h2 className={sectionTitle} data-detail-part="" id="notes-heading">
 					About {element.name.toLowerCase()}
 				</h2>
 				<dl className="mt-[23px] mb-5.5 grid grid-cols-[1.2fr_1fr_0.8fr] gap-6 max-sm:grid-cols-1 max-sm:gap-4.5">
 					<div>
 						<dt className="text-xs leading-normal text-muted">Appearance</dt>
-						<dd className={note}>{text(element.appearance)}</dd>
+						<dd data-detail-part="" className={note}>
+							{text(element.appearance)}
+						</dd>
 					</div>
 					<div>
 						<dt className="text-xs leading-normal text-muted">Discovery</dt>
-						<dd className={note}>
+						<dd data-detail-part="" className={note}>
 							{element.yearDiscovered
 								? `${element.yearDiscovered}${element.discoveredBy ? ` (${element.discoveredBy})` : ''}`
 								: text(element.discoveredBy)}
@@ -266,7 +275,7 @@ export default function ElementDetails({ element }: { element: Element }) {
 					</div>
 					<div>
 						<dt className="text-xs leading-normal text-muted">Data source</dt>
-						<dd className={note}>
+						<dd data-detail-part="" className={note}>
 							{element.source ? (
 								<a
 									className="inline-flex min-h-8 items-center gap-[7px] text-accent hover:underline"
@@ -289,6 +298,7 @@ export default function ElementDetails({ element }: { element: Element }) {
 			</section>
 			<nav
 				className="neighbor-nav grid grid-cols-2 gap-5 border-t border-border pt-6.5 max-sm:gap-3"
+				data-detail-part=""
 				aria-label="Browse neighboring elements"
 			>
 				{neighbor(previous, 'Previous')}

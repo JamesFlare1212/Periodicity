@@ -1,6 +1,7 @@
 import { chromium, type Browser, type CDPSession } from '@playwright/test';
 import { resolve, sep } from 'node:path';
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
+import { masses } from '#lib/data/masses.js';
 import { report, visitOrder } from './report.js';
 import { exercise, navigate, openNextDetail, paths, ready } from './workload.js';
 
@@ -119,9 +120,10 @@ async function visit(browser: Browser, origin: URL, path: string) {
 				if (request.resourceType() === 'document')
 					errors.push('Unexpected full navigation to ' + request.url());
 			});
-			for (let number = 1; number <= 118; number++) {
-				await page.evaluate(openNextDetail, number);
-				if (pending.size) await page.waitForLoadState('networkidle');
+			for (const { number, name } of masses) {
+				await page.evaluate(openNextDetail, { number, name });
+				const deadline = performance.now() + 10000;
+				while (pending.size && !errors.length && performance.now() < deadline) await Bun.sleep(5);
 				if (pending.size || errors.length)
 					throw new Error([...errors, ...pending.values()].join(', '));
 				detailBytes.push(bytes());
